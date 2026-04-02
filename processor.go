@@ -149,7 +149,7 @@ func (p *Processor) work() {
 		err = p.consumer.Send(
 			conf.Custom.RecoverTitle,
 			conf.Custom.RecoverColor,
-			fmt.Sprintf("tips: %s", conf.GetBaseQueryTimeInfo()),
+			"tips: "+conf.GetBaseQueryTimeInfo(),
 			false)
 		if err != nil {
 			log.Entry.WithError(err).Error(err)
@@ -222,13 +222,13 @@ func (p *Processor) groupLogs(events []model.Event, groupKeys [][]string, showKe
 		if idx > 0 {
 			buffer.WriteString("\n")
 		}
-		buffer.WriteString(fmt.Sprintf("%v errors %d\n", tagList, length))
+		fmt.Fprintf(buffer, "%v errors %d\n", tagList, length)
 		for _, key := range showKeys {
 			value, ok := list[length-1].GetValueString(key)
 			if ok {
-				buffer.WriteString(fmt.Sprintf("%s: %s\n", key, strings.TrimSpace(value)))
+				fmt.Fprintf(buffer, "%s: %s\n", key, strings.TrimSpace(value))
 			} else {
-				buffer.WriteString(fmt.Sprintf("%s -\n", key))
+				fmt.Fprintf(buffer, "%s -\n", key)
 			}
 		}
 	}

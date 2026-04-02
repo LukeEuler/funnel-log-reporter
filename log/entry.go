@@ -59,7 +59,7 @@ func AddField(key, value string) {
 	if len(value) == 0 {
 		return
 	}
-	Entry.Entry = Entry.Entry.WithField(key, value)
+	Entry.Entry = Entry.WithField(key, value)
 }
 
 // DisableDefaultConsole 取消默认的控制台输出
@@ -106,14 +106,14 @@ func (e *PkgErrorEntry) WithError(err error) *logrus.Entry {
 		if e.Depth != 0 {
 			depth = e.Depth
 		}
-		var stack string
+		var stack strings.Builder
 		for i, f := range st.StackTrace() {
 			if i >= depth {
 				break
 			}
-			stack += fmt.Sprintf("\n%+v", f)
+			fmt.Fprintf(&stack, "\n%+v", f)
 		}
-		out = out.WithField("stack", stack)
+		out = out.WithField("stack", stack.String())
 	}
 
 	return out.WithError(err)

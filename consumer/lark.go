@@ -73,7 +73,7 @@ func (l *lark) Send(title, color, content string) error {
 	if err != nil {
 		return errors.WithStack(err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() // nolint:errcheck
 
 	result, _ := io.ReadAll(resp.Body)
 	fmt.Println(string(result))

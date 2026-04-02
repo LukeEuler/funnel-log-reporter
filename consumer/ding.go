@@ -65,7 +65,7 @@ func (d *ding) Send(title, body string, notify bool) error {
 	if err != nil {
 		return errors.WithStack(err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() // nolint:errcheck
 
 	result, _ := io.ReadAll(resp.Body)
 	fmt.Println(string(result))
@@ -78,7 +78,7 @@ type requestBody struct {
 	At      struct {
 		AtMobiles []string `json:"atMobiles,omitempty"`
 		IsAtAll   bool     `json:"isAtAll"`
-	} `json:"at,omitempty"`
+	} `json:"at"`
 }
 
 type requestText struct {

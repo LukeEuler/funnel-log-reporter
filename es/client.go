@@ -56,10 +56,10 @@ func (c *Client) GetMessageByRange(gte, lte int64, conf *Config) ([]json.RawMess
 	if err != nil {
 		return nil, errors.WithStack(err)
 	}
-	defer res.Body.Close()
+	defer res.Body.Close() // nolint:errcheck
 
 	if res.IsError() {
-		var e map[string]interface{}
+		var e map[string]any
 		err = json.NewDecoder(res.Body).Decode(&e)
 		if err != nil {
 			return nil, errors.WithMessage(err, "Error parsing the response body")
@@ -67,8 +67,8 @@ func (c *Client) GetMessageByRange(gte, lte int64, conf *Config) ([]json.RawMess
 		// Print the response status and error information.
 		return nil, errors.Errorf("[%s] %s: %s",
 			res.Status(),
-			e["error"].(map[string]interface{})["type"],
-			e["error"].(map[string]interface{})["reason"])
+			e["error"].(map[string]any)["type"],
+			e["error"].(map[string]any)["reason"])
 	}
 
 	r := new(searchResponse)
@@ -97,15 +97,9 @@ func (c *Client) getMoreMessageByRange(gte, lte int64, total int, conf *Config) 
 	}
 
 	result := make([]json.RawMessage, 0, total)
-	step := (lte - gte) / int64(k)
-	if step < 1 {
-		step = 1
-	}
+	step := max((lte-gte)/int64(k), 1)
 	for a := gte; a < lte; a += step {
-		b := a + step
-		if b > lte {
-			b = lte
-		}
+		b := min(a+step, lte)
 		mid, err := c.GetMessageByRange(a, b, conf)
 		if err != nil {
 			return nil, errors.WithStack(err)

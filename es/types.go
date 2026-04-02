@@ -7,7 +7,7 @@ import "encoding/json"
 type searchBody struct {
 	Query struct {
 		Bool struct {
-			Must []interface{} `json:"must"`
+			Must []any `json:"must"`
 		} `json:"bool"`
 	} `json:"query"`
 }
@@ -32,7 +32,7 @@ type searchTerms struct {
 
 func newSearchBody(gte, lte int64, conf *Config) *searchBody {
 	sb := new(searchBody)
-	sb.Query.Bool.Must = make([]interface{}, 0, 1+len(conf.Terms))
+	sb.Query.Bool.Must = make([]any, 0, 1+len(conf.Terms))
 	sr := &searchRange{
 		Range: make(map[string]*timeRange, 1),
 	}
