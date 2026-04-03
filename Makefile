@@ -1,12 +1,9 @@
 all: build
 
-MODULE = "github.com/LukeEuler/funnel-log-reporter"
-
-GOIMPORTS := $(shell command -v goimports 2> /dev/null)
 CILINT := $(shell command -v golangci-lint 2> /dev/null)
 
 format:
-ifndef GOIMPORTS
+ifndef CILINT
 	$(error "golangci-lint is not available please install golangci-lint")
 endif
 	golangci-lint fmt
