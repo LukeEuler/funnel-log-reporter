@@ -253,7 +253,7 @@ func handleEvents(events []model.Event, groupKeys [][]string) (map[string]int64,
 				if ok {
 					break
 				}
-				value = "unknow " + defaultKeyName
+				value = strikethrough(defaultKeyName)
 			}
 			groupTags = append(groupTags, value)
 		}
@@ -332,4 +332,12 @@ func lastValidMsg(lastMessages []json.RawMessage, timeKey string, begin int64) (
 		return []json.RawMessage{}, nil
 	}
 	return lastMessages[idx:], nil
+}
+
+func strikethrough(s string) string {
+	var result strings.Builder
+	for _, r := range s {
+		result.WriteString(string(r) + "\u0336")
+	}
+	return result.String()
 }
