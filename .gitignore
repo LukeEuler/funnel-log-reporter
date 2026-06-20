@@ -10,3 +10,6 @@ build/
 
 #store
 .DS_Store
+
+# ai
+.ai/ledev/

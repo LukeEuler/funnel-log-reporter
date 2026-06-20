@@ -1,7 +1,7 @@
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
-github.com/LukeEuler/funnel v0.0.10 h1:R0IlvLWfJdSSazrB+HgUqlYxPy9W4DpzDPv7hES+0/8=
-github.com/LukeEuler/funnel v0.0.10/go.mod h1:piMF4/DO0d4aKTmIz44Y6e/zgSUZVxKXzygwYZKHQRQ=
+github.com/LukeEuler/funnel v0.0.11 h1:l40pXd6fw+EIBiSwBIPIKIqnX043VNDEr0R2m0JmYmM=
+github.com/LukeEuler/funnel v0.0.11/go.mod h1:piMF4/DO0d4aKTmIz44Y6e/zgSUZVxKXzygwYZKHQRQ=
 github.com/antlr4-go/antlr/v4 v4.13.1 h1:SqQKkuVZ+zWkMMNkjy5FZe5mr5WURWnlpmOuzYWrPrQ=
 github.com/antlr4-go/antlr/v4 v4.13.1/go.mod h1:GKmUxMtwp6ZgGwZSva4eWPC5mS6vUAmOABFgjdkM7Nw=
 github.com/antonfisher/nested-logrus-formatter v1.3.1 h1:NFJIr+pzwv5QLHTPyKz9UMEoHck02Q9L0FP13b/xSbQ=

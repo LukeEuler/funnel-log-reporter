@@ -231,8 +231,36 @@ func (p *Processor) groupLogs(events []model.Event, groupKeys [][]string, showKe
 				fmt.Fprintf(buffer, "%s -\n", key)
 			}
 		}
+		rule := selectHitRule(list[length-1].GetHitRule())
+		if rule != nil {
+			fmt.Fprintf(buffer, "rule: %s\n", rule.GetContent())
+			fmt.Fprintf(buffer, "threshold: %d次/%s\n", rule.GetTimes(), formatRuleDuration(rule.GetDuration()))
+		}
 	}
 	return buffer.String(), true
+}
+
+func selectHitRule(hitRules map[string]model.EventRule) model.EventRule {
+	if len(hitRules) == 0 {
+		return nil
+	}
+
+	ruleIDs := make([]string, 0, len(hitRules))
+	for ruleID := range hitRules {
+		ruleIDs = append(ruleIDs, ruleID)
+	}
+	sort.Strings(ruleIDs)
+	return hitRules[ruleIDs[0]]
+}
+
+func formatRuleDuration(durationSeconds int64) string {
+	if durationSeconds <= 100 {
+		return fmt.Sprintf("%d秒", durationSeconds)
+	}
+	if durationSeconds < int64(time.Hour/time.Second) {
+		return fmt.Sprintf("%d分钟", durationSeconds/int64(time.Minute/time.Second))
+	}
+	return fmt.Sprintf("%d小时", durationSeconds/int64(time.Hour/time.Second))
 }
 
 func handleEvents(events []model.Event, groupKeys [][]string) (map[string]int64, map[string][]model.Event) {
