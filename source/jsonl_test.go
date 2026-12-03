@@ -94,3 +94,14 @@ func TestJSONLEmptyAndLargeRecords(t *testing.T) {
 		t.Fatal("large record was truncated or modified")
 	}
 }
+
+func TestJSONLWebLimit(t *testing.T) {
+	input, err := OpenJSONL(snapshot(t, `{"at":"1970-01-01T00:00:00.001Z"}`+"\n"+`{"at":"1970-01-01T00:00:00.002Z"}`), "at")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := input.GetMessageByRange(0, 2, &es.Config{RangeTimeName: "at", Size: 1, MaxResults: 1})
+	if err == nil || data != nil {
+		t.Fatal("oversized mock query was not rejected")
+	}
+}

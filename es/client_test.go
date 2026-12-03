@@ -147,3 +147,16 @@ func TestGetMessageByRangeRejectsUnsplittableQuery(t *testing.T) {
 		t.Fatal("query modified configured size")
 	}
 }
+
+func TestGetMessageByRangeWebLimit(t *testing.T) {
+	transport := &rangeTransport{t: t, timestamps: []int64{1, 2, 3}}
+	client, err := elasticsearch.NewClient(elasticsearch.Config{Transport: transport})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := &Config{Index: "logs", Size: 1, RangeTimeName: "timestamp", Terms: []*Term{{Key: "service", Value: []string{"api"}}}, MaxResults: 2}
+	data, err := (&Client{client: client}).GetMessageByRange(0, 3, conf)
+	if err == nil || data != nil || transport.calls != 1 {
+		t.Fatalf("expected early limit error, data=%s err=%v calls=%d", data, err, transport.calls)
+	}
+}

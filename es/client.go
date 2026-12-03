@@ -29,6 +29,8 @@ func NewClient(address []string, user, password string) (*Client, error) {
 }
 
 type Config struct {
+	// MaxResults rejects an oversized query before collecting its pages; zero is unlimited.
+	MaxResults    int
 	Index         string
 	Size          int
 	RangeTimeName string
@@ -42,6 +44,11 @@ type Term struct {
 
 // GetMessageByRange 查询毫秒时间范围 (start, end]；超过 size 时按不相交区间拆分。
 func (c *Client) GetMessageByRange(start, end int64, conf *Config) ([]json.RawMessage, error) {
+	return c.GetMessageByRangeContext(context.Background(), start, end, conf)
+}
+
+// GetMessageByRangeContext permits Web requests to cancel all partition queries.
+func (c *Client) GetMessageByRangeContext(ctx context.Context, start, end int64, conf *Config) ([]json.RawMessage, error) {
 	if start > end || conf.Size <= 0 {
 		return nil, errors.New("invalid ES query range or non-positive size")
 	}
@@ -51,7 +58,7 @@ func (c *Client) GetMessageByRange(start, end int64, conf *Config) ([]json.RawMe
 	sb := newSearchBody(start, end, conf)
 	fmt.Println(sb)
 	res, err := c.client.Search(
-		c.client.Search.WithContext(context.Background()),
+		c.client.Search.WithContext(ctx),
 		c.client.Search.WithIndex(conf.Index),
 		c.client.Search.WithBody(bytes.NewBufferString(sb.String())),
 		c.client.Search.WithTrackTotalHits(true),
@@ -81,17 +88,23 @@ func (c *Client) GetMessageByRange(start, end int64, conf *Config) ([]json.RawMe
 	if err != nil {
 		return nil, errors.WithStack(err)
 	}
+	if r.TimedOut || r.Shards.Failed > 0 {
+		return nil, errors.New("ES query returned partial results")
+	}
+	if conf.MaxResults > 0 && r.Hits.Total.Value > conf.MaxResults {
+		return nil, errors.Errorf("query exceeds %d logs; narrow the time range", conf.MaxResults)
+	}
 
 	if r.Hits.Total.Value <= conf.Size {
 		return r.getSource(), nil
 	}
 
 	// r.Hits.Total > size
-	return c.getMoreMessageByRange(start, end, r.Hits.Total.Value, conf)
+	return c.getMoreMessageByRange(ctx, start, end, r.Hits.Total.Value, conf)
 }
 
 // getMoreMessageByRange 将 (start, end] 拆分为相邻且不重叠的左开右闭区间。
-func (c *Client) getMoreMessageByRange(start, end int64, total int, conf *Config) ([]json.RawMessage, error) {
+func (c *Client) getMoreMessageByRange(ctx context.Context, start, end int64, total int, conf *Config) ([]json.RawMessage, error) {
 	if end-start <= 1 {
 		return nil, errors.Errorf("cannot split ES query further: %d logs at millisecond %d exceed configured size %d", total, end, conf.Size)
 	}
@@ -107,7 +120,7 @@ func (c *Client) getMoreMessageByRange(start, end int64, total int, conf *Config
 		if step < end-a {
 			b = a + step
 		}
-		mid, err := c.GetMessageByRange(a, b, conf)
+		mid, err := c.GetMessageByRangeContext(ctx, a, b, conf)
 		if err != nil {
 			return nil, errors.WithStack(err)
 		}

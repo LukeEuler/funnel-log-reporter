@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>
+      Funnel · 日志与规则
+    </title>
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/app.js">
+    </script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="logo">
+          F
+        </span>
+        <div>
+          <strong>
+            FUNNEL
+          </strong>
+          <small>
+            日志与规则查看台
+          </small>
+        </div>
+      </div>
+      <span id="source" class="source">
+        连接中
+      </span>
+      <span class="read-only">
+        只读工作台
+      </span>
+    </header>
+    <main>
+      <section class="query-panel">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">
+              LOG EXPLORER
+            </span>
+            <h1>
+              看见日志，理解规则。
+            </h1>
+          </div>
+          <label class="auto">
+            <input id="auto" type="checkbox">
+            每 30 秒刷新
+          </label>
+        </div>
+        <form id="query-form">
+          <div class="search-row">
+            <label class="search">
+              <span>
+                ⌕
+              </span>
+              <input id="keyword" placeholder="搜索日志内容…" aria-label="搜索日志内容">
+              <kbd>
+                Enter
+              </kbd>
+            </label>
+            <select id="preset" aria-label="快捷时间范围">
+              <option value="default">
+                默认时间范围
+              </option>
+              <option value="900">
+                过去 15 分钟
+              </option>
+              <option value="3600">
+                过去 1 小时
+              </option>
+              <option value="86400">
+                过去 24 小时
+              </option>
+              <option value="custom">
+                自定义时间
+              </option>
+            </select>
+            <button id="refresh" class="primary" type="submit">
+              ↻ 刷新查询
+            </button>
+          </div>
+          <div class="filter-row">
+            <label>
+              起始
+              <input id="start" type="datetime-local" step="0.001" required>
+            </label>
+            <label>
+              结束
+              <input id="end" type="datetime-local" step="0.001" required>
+            </label>
+            <span id="timezone" class="muted">
+            </span>
+            <select id="rule" aria-label="规则">
+              <option value="">
+                全部规则
+              </option>
+            </select>
+            <select id="state" aria-label="状态">
+              <option value="">
+                全部状态
+              </option>
+              <option value="unmatched">
+                不匹配
+              </option>
+              <option value="pending">
+                匹配 · 未达阈值
+              </option>
+              <option value="hit">
+                达到阈值
+              </option>
+            </select>
+            <button id="clear" type="button">
+              清空筛选
+            </button>
+          </div>
+        </form>
+        <div id="chips" class="chips">
+        </div>
+        <div id="notice" role="status" aria-live="polite">
+        </div>
+      </section>
+      <div class="workspace">
+        <aside>
+          <nav class="tabs">
+            <button id="fields-tab" class="active" type="button">
+              字段
+            </button>
+            <button id="rules-tab" type="button">
+              规则
+              <span id="rule-count">
+              </span>
+            </button>
+          </nav>
+          <section id="fields-panel">
+            <input id="field-search" class="side-search" placeholder="搜索字段…" aria-label="搜索字段">
+            <p class="side-caption">
+              勾选字段以添加到表格
+            </p>
+            <div id="fields">
+            </div>
+            <form id="filter-form">
+              <h3>
+                添加字段筛选
+              </h3>
+              <input id="filter-field" placeholder="字段名" required list="field-names">
+              <datalist id="field-names">
+              </datalist>
+              <select id="filter-op" aria-label="筛选运算">
+                <option value="eq">
+                  等于
+                </option>
+                <option value="ne">
+                  不等于
+                </option>
+                <option value="contains">
+                  包含
+                </option>
+              </select>
+              <input id="filter-value" placeholder="字段值" required>
+              <button type="submit">
+                ＋ 添加筛选
+              </button>
+            </form>
+          </section>
+          <section id="rules-panel" hidden>
+            <p class="side-caption">
+              点击规则，联动日志与着色
+            </p>
+            <div id="rules-list">
+            </div>
+          </section>
+        </aside>
+        <section class="results">
+          <section class="chart-panel">
+            <div class="chart-heading">
+              <div>
+                <h2>
+                  日志时间分布
+                </h2>
+                <p id="range-label" class="muted">
+                </p>
+              </div>
+              <div class="legend">
+                <span class="unmatched">
+                  不匹配
+                </span>
+                <span class="pending">
+                  未达阈值
+                </span>
+                <span class="hit">
+                  达到阈值
+                </span>
+              </div>
+            </div>
+            <div id="chart" aria-label="日志时间分布">
+            </div>
+            <div class="chart-foot">
+              <span id="time-field">
+              </span>
+              <span>
+                点击柱子缩小时间范围
+              </span>
+            </div>
+          </section>
+          <section class="table-panel">
+            <div class="table-heading">
+              <h2>
+                日志记录
+                <span id="total">
+                  —
+                </span>
+              </h2>
+              <span id="computed" class="muted">
+              </span>
+            </div>
+            <div id="summary" class="summary">
+            </div>
+            <div id="table-wrap">
+              <table>
+                <thead id="thead">
+                </thead>
+                <tbody id="tbody">
+                </tbody>
+              </table>
+            </div>
+            <div id="empty" class="empty" hidden>
+              <strong>
+                没有符合条件的日志
+              </strong>
+              <p>
+                试着调整时间范围或清空筛选条件。
+              </p>
+            </div>
+            <footer>
+              <label>
+                每页
+                <select id="page-size">
+                  <option>
+                    25
+                  </option>
+                  <option>
+                    50
+                  </option>
+                  <option>
+                    100
+                  </option>
+                </select>
+                条
+              </label>
+              <span id="page-info">
+              </span>
+              <div>
+                <button id="prev" type="button">
+                  ← 上一页
+                </button>
+                <button id="next" type="button">
+                  下一页 →
+                </button>
+              </div>
+            </footer>
+          </section>
+          <p class="method-note">
+            先对完整查询范围着色，再筛选展示。灰色包括未匹配或未参与该规则；颜色不代表实际通知结果。
+          </p>
+        </section>
+      </div>
+    </main>
+    <dialog id="detail">
+      <div class="detail-heading">
+        <h2>
+          日志详情
+        </h2>
+        <div>
+          <button id="copy" type="button">
+            复制 JSON
+          </button>
+          <button id="close-detail" type="button" aria-label="关闭详情">
+            ✕
+          </button>
+        </div>
+      </div>
+      <p id="detail-note">
+      </p>
+      <div id="detail-rules">
+      </div>
+      <pre id="detail-json">
+      </pre>
+      <div id="detail-fields">
+      </div>
+    </dialog>
+  </body>
+</html>

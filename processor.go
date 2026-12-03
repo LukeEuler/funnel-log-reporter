@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LukeEuler/funnel/common"
-	"github.com/LukeEuler/funnel/event"
 	"github.com/LukeEuler/funnel/model"
 	"github.com/pkg/errors"
 	"github.com/tidwall/gjson"
@@ -114,17 +112,8 @@ func (p *Processor) work() {
 		p.lastMessages = append(p.lastMessages, newData...)
 	}
 
-	// 格式化数据
-	message := make([]model.EventData, 0, len(p.lastMessages))
-	for _, item := range p.lastMessages {
-		message = append(message,
-			common.NewJSONData(item).
-				SetTimeKeys(conf.TimeKey...))
-	}
-
-	log.Entry.Warnf("get %d message", len(message))
-
-	events, err := event.Draw(message, conf.GetRules())
+	log.Entry.Warnf("get %d message", len(p.lastMessages))
+	events, err := Evaluate(p.lastMessages, conf)
 	if err != nil {
 		log.Entry.WithError(err).Error(err)
 		return
@@ -171,7 +160,7 @@ func (p *Processor) work() {
 	duration := time.Duration(conf.Duration) * time.Second
 	interval := time.Duration(conf.CheckInterval) * time.Second
 	title := fmt.Sprintf("错误: %d/%d(有效/总数) in %s. interval %s",
-		len(validEvents), len(message), duration.String(), interval.String())
+		len(validEvents), len(p.lastMessages), duration.String(), interval.String())
 
 	change := false
 	for _, item := range validEvents {

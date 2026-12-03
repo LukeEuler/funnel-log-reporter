@@ -61,3 +61,8 @@ start = 0
 end = 0
 duration = 1500
 times = 30
+
+# 本地只读日志与规则查看台；false 时不监听 HTTP
+[web]
+enable = false
+address = "127.0.0.1:9527"

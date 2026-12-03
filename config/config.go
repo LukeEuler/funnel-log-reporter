@@ -23,6 +23,10 @@ func New(configPath string) {
 }
 
 type Config struct {
+	Web struct {
+		Enable  bool   `toml:"enable"`
+		Address string `toml:"address"`
+	} `toml:"web"`
 	CheckInterval int64      `toml:"check_interval_s"` // 最小 10s
 	Duration      int64      `toml:"duration_s"`
 	GroupKeys     [][]string `toml:"group_keys"`

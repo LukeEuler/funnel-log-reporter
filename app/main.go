@@ -13,8 +13,10 @@ import (
 	flr "github.com/LukeEuler/funnel-log-reporter"
 	"github.com/LukeEuler/funnel-log-reporter/config"
 	"github.com/LukeEuler/funnel-log-reporter/dump"
+	"github.com/LukeEuler/funnel-log-reporter/es"
 	"github.com/LukeEuler/funnel-log-reporter/log"
 	"github.com/LukeEuler/funnel-log-reporter/source"
+	"github.com/LukeEuler/funnel-log-reporter/web"
 )
 
 func main() {
@@ -54,12 +56,32 @@ func main() {
 		}
 		input = file
 	}
+	if input == nil {
+		client, err := es.NewClient(config.Conf.Es.Address, config.Conf.Es.Username, config.Conf.Es.Password)
+		if err != nil {
+			log.Entry.WithError(err).Fatal("cannot initialize ES input")
+		}
+		input = client
+	}
+	var httpServer *web.Server
+	if config.Conf.Web.Enable {
+		server, err := web.Listen(config.Conf.Web.Address, web.New(config.Conf, input).Handler())
+		if err != nil {
+			log.Entry.WithError(err).Fatal("cannot start Web server")
+		}
+		httpServer = server
+		defer httpServer.Close() // nolint:errcheck
+	}
 	p, err := flr.NewProcessorWithSource(input)
 	if err != nil {
 		log.Entry.WithError(err).Fatal(err)
 	}
 
-	doLoopJobs(p.Loop)
+	jobs := []func(chan struct{}){p.Loop}
+	if httpServer != nil {
+		jobs = append(jobs, httpServer.Loop)
+	}
+	doLoopJobs(jobs...)
 }
 
 func doLoopJobs(jobs ...func(chan struct{})) {
@@ -67,11 +89,13 @@ func doLoopJobs(jobs ...func(chan struct{})) {
 	signals := make(chan os.Signal, 1)
 
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signals)
 	go func() {
 		for sig := range signals {
 			if sig == os.Interrupt || sig == syscall.SIGTERM {
 				log.Entry.Infof("received signal [%v], preparing to quit", sig)
 				close(shutdown)
+				return
 			}
 		}
 	}()

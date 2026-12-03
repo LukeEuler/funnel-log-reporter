@@ -98,6 +98,9 @@ func (s *JSONL) GetMessageByRange(start, end int64, conf *es.Config) ([]json.Raw
 	}
 	first := sort.Search(len(s.records), func(i int) bool { return s.records[i].timestamp > start })
 	last := sort.Search(len(s.records), func(i int) bool { return s.records[i].timestamp > end })
+	if conf.MaxResults > 0 && last-first > conf.MaxResults {
+		return nil, fmt.Errorf("query exceeds %d logs; narrow the time range", conf.MaxResults)
+	}
 	result := make([]json.RawMessage, 0, last-first)
 	for _, item := range s.records[first:last] {
 		result = append(result, bytes.Clone(item.data))
