@@ -1,24 +1,44 @@
 package main
 
 import (
+	"context"
 	"flag"
+	"fmt"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
+	"time"
 
 	flr "github.com/LukeEuler/funnel-log-reporter"
 	"github.com/LukeEuler/funnel-log-reporter/config"
+	"github.com/LukeEuler/funnel-log-reporter/dump"
 	"github.com/LukeEuler/funnel-log-reporter/log"
 )
 
 func main() {
+	started := time.Now()
 	log.AddConsoleOut(5)
 
 	configFile := flag.String("c", "config.toml", "set the config file path")
+	dumpMode := flag.Bool("dump", false, "download ES logs as JSONL and exit without notifications")
+	from := flag.String("from", "", "dump start time (RFC3339, requires -to)")
+	to := flag.String("to", "", "dump end time (RFC3339, requires -from)")
+	out := flag.String("out", "logs.jsonl", "dump output file (must not exist)")
 	flag.Parse()
 
 	config.New(*configFile)
+	if *dumpMode {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		count, err := dump.Run(ctx, config.Conf, *from, *to, *out, started)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "dump failed:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("dump complete: %d logs -> %s\n", count, *out)
+		return
+	}
 
 	p, err := flr.NewProcessor()
 	if err != nil {

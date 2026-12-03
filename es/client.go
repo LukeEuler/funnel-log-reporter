@@ -40,10 +40,15 @@ type Term struct {
 	Value []string
 }
 
-// getMessageByRange 根据  gte~lte 获取相关 messages
-// 一旦发现返回数据两超过 size，则利用 getMoreMessageByRange 获取更多数据
-func (c *Client) GetMessageByRange(gte, lte int64, conf *Config) ([]json.RawMessage, error) {
-	sb := newSearchBody(gte, lte, conf)
+// GetMessageByRange 查询毫秒时间范围 (start, end]；超过 size 时按不相交区间拆分。
+func (c *Client) GetMessageByRange(start, end int64, conf *Config) ([]json.RawMessage, error) {
+	if start > end || conf.Size <= 0 {
+		return nil, errors.New("invalid ES query range or non-positive size")
+	}
+	if start == end {
+		return []json.RawMessage{}, nil
+	}
+	sb := newSearchBody(start, end, conf)
 	fmt.Println(sb)
 	res, err := c.client.Search(
 		c.client.Search.WithContext(context.Background()),
@@ -82,14 +87,13 @@ func (c *Client) GetMessageByRange(gte, lte int64, conf *Config) ([]json.RawMess
 	}
 
 	// r.Hits.Total > size
-	return c.getMoreMessageByRange(gte, lte, r.Hits.Total.Value, conf)
+	return c.getMoreMessageByRange(start, end, r.Hits.Total.Value, conf)
 }
 
-// getMoreMessageByRange 通过将 gte~lte 拆分以减少每次查询的数量
-func (c *Client) getMoreMessageByRange(gte, lte int64, total int, conf *Config) ([]json.RawMessage, error) {
-	if lte-gte == 1 {
-		// TODO
-		conf.Size = total
+// getMoreMessageByRange 将 (start, end] 拆分为相邻且不重叠的左开右闭区间。
+func (c *Client) getMoreMessageByRange(start, end int64, total int, conf *Config) ([]json.RawMessage, error) {
+	if end-start <= 1 {
+		return nil, errors.Errorf("cannot split ES query further: %d logs at millisecond %d exceed configured size %d", total, end, conf.Size)
 	}
 	k := total / conf.Size
 	if k*conf.Size < total {
@@ -97,14 +101,18 @@ func (c *Client) getMoreMessageByRange(gte, lte int64, total int, conf *Config) 
 	}
 
 	result := make([]json.RawMessage, 0, total)
-	step := max((lte-gte)/int64(k), 1)
-	for a := gte; a < lte; a += step {
-		b := min(a+step, lte)
+	step := max((end-start)/int64(k), 1)
+	for a := start; a < end; {
+		b := end
+		if step < end-a {
+			b = a + step
+		}
 		mid, err := c.GetMessageByRange(a, b, conf)
 		if err != nil {
 			return nil, errors.WithStack(err)
 		}
 		result = append(result, mid...)
+		a = b
 	}
 	return result, nil
 }

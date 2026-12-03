@@ -22,7 +22,7 @@ type searchRange struct {
 }
 
 type timeRange struct {
-	Gte int64 `json:"gte"`
+	Gt  int64 `json:"gt"`
 	Lte int64 `json:"lte"`
 }
 
@@ -30,15 +30,15 @@ type searchTerms struct {
 	Terms map[string][]string `json:"terms"`
 }
 
-func newSearchBody(gte, lte int64, conf *Config) *searchBody {
+func newSearchBody(start, end int64, conf *Config) *searchBody {
 	sb := new(searchBody)
 	sb.Query.Bool.Must = make([]any, 0, 1+len(conf.Terms))
 	sr := &searchRange{
 		Range: make(map[string]*timeRange, 1),
 	}
 	sr.Range[conf.RangeTimeName] = &timeRange{
-		Gte: gte,
-		Lte: lte,
+		Gt:  start,
+		Lte: end,
 	}
 	sb.Query.Bool.Must = append(sb.Query.Bool.Must, sr)
 

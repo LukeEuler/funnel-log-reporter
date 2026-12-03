@@ -87,7 +87,7 @@ func (p *Processor) work() {
 	esBeginTime := beginTime
 	lastEndTime := lastValidEndTime(p.lastMessages, conf.Es.RangeTimeName)
 	if esBeginTime <= lastEndTime {
-		esBeginTime = lastEndTime + 1
+		esBeginTime = lastEndTime
 	}
 
 	newData, err := p.producer.GetMessageByRange(esBeginTime, endTime, conf.ToEsConfig())
@@ -351,7 +351,7 @@ func lastValidMsg(lastMessages []json.RawMessage, timeKey string, begin int64) (
 		if err != nil {
 			return nil, errors.Errorf("can not parse %s as time", value)
 		}
-		if t.UnixMilli() >= begin {
+		if t.UnixMilli() > begin {
 			idx = i
 			break
 		}
