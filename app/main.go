@@ -14,6 +14,7 @@ import (
 	"github.com/LukeEuler/funnel-log-reporter/config"
 	"github.com/LukeEuler/funnel-log-reporter/dump"
 	"github.com/LukeEuler/funnel-log-reporter/log"
+	"github.com/LukeEuler/funnel-log-reporter/source"
 )
 
 func main() {
@@ -22,10 +23,15 @@ func main() {
 
 	configFile := flag.String("c", "config.toml", "set the config file path")
 	dumpMode := flag.Bool("dump", false, "download ES logs as JSONL and exit without notifications")
+	mockFile := flag.String("mock", "", "read logs from a JSONL snapshot instead of ES")
 	from := flag.String("from", "", "dump start time (RFC3339, requires -to)")
 	to := flag.String("to", "", "dump end time (RFC3339, requires -from)")
 	out := flag.String("out", "logs.jsonl", "dump output file (must not exist)")
 	flag.Parse()
+	if *dumpMode && *mockFile != "" {
+		fmt.Fprintln(os.Stderr, "-dump and -mock cannot be used together")
+		os.Exit(2)
+	}
 
 	config.New(*configFile)
 	if *dumpMode {
@@ -40,7 +46,15 @@ func main() {
 		return
 	}
 
-	p, err := flr.NewProcessor()
+	var input source.Reader
+	if *mockFile != "" {
+		file, err := source.OpenJSONL(*mockFile, config.Conf.Es.RangeTimeName)
+		if err != nil {
+			log.Entry.WithError(err).Fatal("cannot load mock input")
+		}
+		input = file
+	}
+	p, err := flr.NewProcessorWithSource(input)
 	if err != nil {
 		log.Entry.WithError(err).Fatal(err)
 	}

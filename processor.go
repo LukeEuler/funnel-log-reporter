@@ -18,12 +18,13 @@ import (
 	"github.com/LukeEuler/funnel-log-reporter/consumer"
 	"github.com/LukeEuler/funnel-log-reporter/es"
 	"github.com/LukeEuler/funnel-log-reporter/log"
+	"github.com/LukeEuler/funnel-log-reporter/source"
 )
 
 const minDuration time.Duration = -1 << 63
 
 type Processor struct {
-	producer *es.Client
+	producer source.Reader
 	consumer *consumer.Consumer
 
 	lastLogs    int
@@ -38,16 +39,25 @@ type Processor struct {
 }
 
 func NewProcessor() (*Processor, error) {
+	return NewProcessorWithSource(nil)
+}
+
+// NewProcessorWithSource replaces only log input; nil selects the configured ES.
+// Notification setup and behavior are identical for both inputs.
+func NewProcessorWithSource(input source.Reader) (*Processor, error) {
 	conf := config.Conf
 	p := &Processor{
 		lastWhisper:  time.Now(),
 		lastMessages: make([]json.RawMessage, 0),
+		producer:     input,
 	}
 
 	var err error
-	p.producer, err = es.NewClient(conf.Es.Address, conf.Es.Username, conf.Es.Password)
-	if err != nil {
-		return nil, err
+	if p.producer == nil {
+		p.producer, err = es.NewClient(conf.Es.Address, conf.Es.Username, conf.Es.Password)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	p.consumer = new(consumer.Consumer)
