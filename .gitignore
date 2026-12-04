@@ -13,3 +13,6 @@ build/
 
 # ai
 .ai/ledev/
+
+/frontend/node_modules/
+/frontend/*.tsbuildinfo

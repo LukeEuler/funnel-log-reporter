@@ -91,7 +91,7 @@ rules_write_enable = false
 
 `enable = false` 或省略 `[web]` 时不启动 HTTP。启用时 `address` 必须有效且端口可用；
 访问 `http://127.0.0.1:9527`。服务只提供 HTTP；示例地址仅供本机访问。
-静态 HTML/CSS/原生 JavaScript 随 Go 二进制嵌入，无 Node.js、前端构建步骤或 CDN 运行依赖。
+前端使用 Vite + React + TypeScript，采用 Ink Indigo 浅色主题。`web/dist` 构建产物随 Go 二进制嵌入，生产运行不需要 Node.js 或 CDN。构建产物纳入版本控制，直接 `go run app/main.go` 仍可使用页面。
 
 ```bash
 # ES 数据源
@@ -216,3 +216,23 @@ JSON 详情与复制、分页；点击字段值可增加筛选，点击柱子可
 - 查询与预览共用一个执行槽，忙时返回 429；ES 查询超时或分片失败会报错。
 - Web ES 查询有 90 秒超时并传递请求取消；规则引擎计算与告警串行，防止底层共享解析器的数据竞争。
 - 本期不提供跨请求的 ES 快照：刷新或翻页会重新查询；实时新增数据可能改变统计和页内容。
+
+## 前端开发与构建
+
+需要 Node.js 24+ 和 pnpm 11。前端源代码位于 `frontend/`，字体本地打包。
+
+```bash
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend dev
+```
+
+另一个终端启动 Go 服务（启用 `[web]`，默认地址 `127.0.0.1:9527`），打开 Vite 输出的开发地址。开发服务器将 `/api` 代理到 Go；地址不同时使用 `FUNNEL_API_TARGET=http://127.0.0.1:端口 pnpm --dir frontend dev`。代理保留 Host / Origin，以兼容规则写入的同源检查。
+
+```bash
+pnpm --dir frontend test
+pnpm --dir frontend build
+# 更新 web/dist 后再构建 Go；修改前端时一并提交源代码、锁文件和 dist。
+go build -o build/flr app/main.go
+```
+
+`make build` / `make linux` 自动安装锁定依赖、构建前端、执行前端测试与 Go 检查，再编译二进制。生产部署只需二进制和配置文件。规则草稿保留在当前页面，刷新页面后丢弃；正式应用仍需配置开启写入，并经过效果预览和差异确认。

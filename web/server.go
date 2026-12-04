@@ -14,7 +14,7 @@ import (
 	"github.com/LukeEuler/funnel-log-reporter/log"
 )
 
-//go:embed static/*
+//go:embed dist
 var assets embed.FS
 
 func (s *Service) Handler() http.Handler {
@@ -30,7 +30,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "接口不存在或请求方法不正确", http.StatusNotFound)
 	})
-	files, _ := fs.Sub(assets, "static")
+	files, _ := fs.Sub(assets, "dist")
 	mux.Handle("/", http.FileServer(http.FS(files)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

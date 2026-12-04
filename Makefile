@@ -8,13 +8,21 @@ ifndef CILINT
 endif
 	golangci-lint fmt
 
-cilint:
+cilint: frontend
 ifndef CILINT
 	$(error "golangci-lint is not available please install golangci-lint")
 endif
 	golangci-lint run --timeout 5m0s
 
-test: cilint
+frontend:
+	pnpm --dir frontend install --frozen-lockfile
+	pnpm --dir frontend build
+
+frontend-test: frontend
+	pnpm --dir frontend format:check
+	pnpm --dir frontend test
+
+test: frontend-test cilint
 	go test -cover ./...
 
 build: test
@@ -23,4 +31,4 @@ build: test
 linux: test
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o build/flr app/main.go
 
-.PHONY: linux format cilint test build
+.PHONY: all linux format cilint test build frontend frontend-test

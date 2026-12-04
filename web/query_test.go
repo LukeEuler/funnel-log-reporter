@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -138,12 +139,30 @@ func TestMetadataAndHTTP(t *testing.T) {
 	if strings.Contains(w.Body.String(), "DO_NOT_EXPOSE") {
 		t.Fatal("metadata exposed credentials")
 	}
-	for _, path := range []string{"/", "/app.js", "/style.css", "/chart.js", "/api.js", "/dom.js"} {
+	paths := []string{"/"}
+	walkErr := fs.WalkDir(assets, "dist", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() && path != "dist/index.html" {
+			paths = append(paths, strings.TrimPrefix(path, "dist"))
+		}
+		return nil
+	})
+	if walkErr != nil {
+		t.Fatal(walkErr)
+	}
+	for _, path := range paths {
 		w = httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
-		if w.Code != 200 {
-			t.Errorf("%s: %d", path, w.Code)
+		if w.Code != 200 || w.Body.Len() == 0 {
+			t.Errorf("%s: status %d, bytes %d", path, w.Code, w.Body.Len())
 		}
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/assets/missing.js", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("missing asset: %d", w.Code)
 	}
 	q := defaultQuery(s)
 	body, err := json.Marshal(q)
