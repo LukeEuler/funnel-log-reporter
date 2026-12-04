@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LukeEuler/funnel/model"
@@ -22,6 +23,7 @@ import (
 const minDuration time.Duration = -1 << 63
 
 type Processor struct {
+	workMu   sync.Mutex
 	producer source.Reader
 	consumer *consumer.Consumer
 
@@ -87,7 +89,10 @@ func (p *Processor) Loop(shutdown chan struct{}) {
 }
 
 func (p *Processor) work() {
+	p.workMu.Lock()
+	defer p.workMu.Unlock()
 	conf := config.Conf
+	snapshot := conf.RuleSnapshot()
 	endTime := time.Now().UnixMilli()
 	beginTime := endTime - conf.Duration*1000
 
@@ -113,7 +118,7 @@ func (p *Processor) work() {
 	}
 
 	log.Entry.Warnf("get %d message", len(p.lastMessages))
-	events, err := Evaluate(p.lastMessages, conf)
+	events, err := EvaluateRules(p.lastMessages, conf.TimeKey, config.RuleModels(snapshot.Rules))
 	if err != nil {
 		log.Entry.WithError(err).Error(err)
 		return

@@ -756,3 +756,33 @@ body.loading #refresh {
     overflow:auto;
   }
 }
+
+#rule-editor { width:min(1200px,96vw); }
+.editor-actions { display:flex; gap:8px; flex-wrap:wrap; padding:14px 0; border-bottom:1px solid var(--line); position:sticky; top:-24px; background:white; z-index:3; }
+#draft-notice { white-space:pre-wrap; line-height:1.7; margin:12px 0; color:var(--accent); }
+#draft-notice.error { color:#ae3c32; }
+.draft-card { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:5px; padding:16px; margin:12px 0; background:#fafcfc; }
+.draft-card .detail-heading { gap:8px; }
+.draft-card h3 { margin-right:auto; }
+.draft-fields { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:12px; }
+.draft-fields label { display:flex; flex-direction:column; gap:5px; font-size:11px; color:var(--muted); }
+.draft-fields input { width:100%; }
+.draft-fields input[type=checkbox] { width:18px; height:18px; }
+.draft-fields input[readonly] { background:#edf1f3; color:var(--muted); }
+.expression-field { grid-column:1/-1; }
+.draft-fields textarea { width:100%; resize:vertical; border:1px solid var(--line); border-radius:5px; padding:10px; font:12px/1.7 SFMono-Regular,Consolas,monospace; color:var(--ink); }
+.draft-fields [aria-invalid=true] { border-color:#ae3c32; background:var(--red-bg); }
+#preview-panel { margin-top:24px; border-top:2px solid var(--accent); padding-top:20px; }
+.compare-counts { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:14px 0; }
+.compare-summary { border:1px solid var(--line); padding:14px; border-radius:5px; }
+.compare-summary .badge { margin:5px 5px 0 0; }
+.rule-comparison { display:flex; gap:15px; flex-wrap:wrap; padding:9px; border-bottom:1px solid var(--line); font-size:11px; }
+.preview-table { overflow:auto; max-height:480px; margin-top:12px; }
+.preview-table td { vertical-align:top; }
+.preview-table pre { white-space:pre-wrap; min-width:220px; }
+.comparison-changed { background:var(--yellow-bg); }
+#preview-panel>label { display:block; margin-top:16px; }
+@media(max-width:700px) { .draft-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .compare-counts { grid-template-columns:1fr; } .editor-actions { position:static; } }
+#apply-review { margin:24px 0; border:2px solid var(--accent); padding:18px; border-radius:6px; }
+#apply-diff pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+#apply-review,#preview-panel { scroll-margin-top:90px; }

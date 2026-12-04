@@ -28,7 +28,7 @@
       <span id="source" class="source">
         连接中
       </span>
-      <span class="read-only">
+      <span id="work-mode" class="read-only">
         只读工作台
       </span>
     </header>
@@ -164,6 +164,7 @@
             </form>
           </section>
           <section id="rules-panel" hidden>
+            <button id="edit-rules" type="button">编辑规则草稿</button>
             <p class="side-caption">
               点击规则，联动日志与着色
             </p>
@@ -266,6 +267,31 @@
         </section>
       </div>
     </main>
+    <dialog id="rule-editor" aria-labelledby="editor-title">
+      <div class="detail-heading"><div><span class="eyebrow">RULE LAB</span><h2 id="editor-title">规则草稿</h2></div><button id="close-editor" type="button">关闭并保留草稿</button></div>
+      <p class="method-note">草稿仅保留在当前页面，刷新后丢弃。校验和预览不会保存配置或发送通知。正式应用需先预览，再核对差异并确认。</p>
+      <div class="editor-actions"><button id="add-rule" type="button">＋ 新增规则</button><button id="validate-rules" type="button">校验草稿</button><button id="preview-rules" class="primary" type="button">对比效果</button><button id="review-apply" type="button" disabled>检查应用差异</button><button id="discard-rules" type="button">取消全部修改</button></div>
+      <p id="write-status" class="method-note"></p>
+      <div id="draft-notice" role="status" aria-live="polite"></div>
+      <div id="draft-list"></div>
+      <section id="apply-review" hidden aria-labelledby="apply-title">
+        <h2 id="apply-title">确认正式规则变更</h2>
+        <p id="apply-baseline" class="method-note"></p>
+        <p>确认后将保存到服务器启动时指定的配置文件，并静默重算全部缓存。已有缓存日志纳入去重基线，不补发历史通知；新日志由正常告警轮次处理。</p>
+        <div id="apply-diff"></div>
+        <div class="editor-actions"><button id="confirm-apply" class="primary" type="button">确认保存并应用</button><button id="cancel-apply" type="button">返回编辑</button></div>
+      </section>
+      <section id="preview-panel" hidden aria-labelledby="preview-title">
+        <h2 id="preview-title">正式规则 → 草稿规则</h2>
+        <p id="preview-note" class="method-note"></p>
+        <div id="preview-counts" class="compare-counts"></div>
+        <details><summary>逐规则计数（匹配 = 未达 + 达到）</summary><div id="preview-rule-counts"></div></details>
+        <label><input id="changes-only" type="checkbox"> 本页仅显示变化记录</label>
+        <div class="preview-table"><table><thead><tr><th>原始序号 / 时间</th><th>正式规则</th><th>草稿规则</th><th>日志 / 逐规则状态</th></tr></thead><tbody id="preview-rows"></tbody></table></div>
+        <p id="preview-empty" class="muted" hidden>本页没有符合条件的记录。</p>
+        <footer><button id="preview-prev" type="button">← 上一页</button><span id="preview-page"></span><button id="preview-next" type="button">下一页 →</button></footer>
+      </section>
+    </dialog>
     <dialog id="detail">
       <div class="detail-heading">
         <h2>

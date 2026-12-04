@@ -34,34 +34,27 @@ type Service struct {
 	conf  *config.Config
 	input source.Reader
 	busy  chan struct{}
+	guard config.RuleGuard
 }
 
 func New(conf *config.Config, input source.Reader) *Service {
 	return &Service{conf: conf, input: input, busy: make(chan struct{}, 1)}
 }
 
-type Rule struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Content  string `json:"content"`
-	Level    int    `json:"level"`
-	Mutex    bool   `json:"mutex"`
-	Start    int64  `json:"start"`
-	End      int64  `json:"end"`
-	Duration int64  `json:"duration"`
-	Times    int    `json:"times"`
-}
+type Rule = config.Rule
 type Metadata struct {
-	Source        string   `json:"source"`
-	TimeField     string   `json:"time_field"`
-	EventTimeKeys []string `json:"event_time_keys"`
-	Columns       []string `json:"columns"`
-	Rules         []Rule   `json:"rules"`
-	Start         int64    `json:"start"`
-	End           int64    `json:"end"`
-	Empty         bool     `json:"empty"`
-	MaxLogs       int      `json:"max_logs"`
-	MaxRange      int64    `json:"max_range_ms"`
+	Version          string   `json:"version"`
+	RulesWriteEnable bool     `json:"rules_write_enable"`
+	Source           string   `json:"source"`
+	TimeField        string   `json:"time_field"`
+	EventTimeKeys    []string `json:"event_time_keys"`
+	Columns          []string `json:"columns"`
+	Rules            []Rule   `json:"rules"`
+	Start            int64    `json:"start"`
+	End              int64    `json:"end"`
+	Empty            bool     `json:"empty"`
+	MaxLogs          int      `json:"max_logs"`
+	MaxRange         int64    `json:"max_range_ms"`
 }
 
 func (s *Service) Metadata() Metadata {
@@ -70,7 +63,8 @@ func (s *Service) Metadata() Metadata {
 	if duration <= 0 {
 		duration = 3600
 	}
-	m := Metadata{Source: "ES", TimeField: s.conf.Es.RangeTimeName, EventTimeKeys: s.conf.TimeKey, Columns: s.conf.ShowKeys, Rules: []Rule{}, Start: end - duration*1000, End: end, MaxLogs: maxLogs, MaxRange: maxRange}
+	snapshot := s.conf.RuleSnapshot()
+	m := Metadata{Version: snapshot.Version, RulesWriteEnable: s.conf.Web.RulesWriteEnable && s.conf.RuleStore() != nil && s.guard != nil, Source: "ES", TimeField: s.conf.Es.RangeTimeName, EventTimeKeys: s.conf.TimeKey, Columns: s.conf.ShowKeys, Rules: []Rule{}, Start: end - duration*1000, End: end, MaxLogs: maxLogs, MaxRange: maxRange}
 	if file, ok := s.input.(*source.JSONL); ok {
 		min, max, exists := file.TimeRange()
 		m.Source = "Mock"
@@ -80,15 +74,8 @@ func (s *Service) Metadata() Metadata {
 			m.End = max
 		}
 	}
-	for _, r := range s.conf.GetRules() {
-		m.Rules = append(m.Rules, Rule{r.GetUniqueID(), r.GetName(), r.GetContent(), r.GetLevel(), r.IsMutex(), r.GetStart(), r.GetEnd(), r.GetDuration(), r.GetTimes()})
-	}
-	sort.Slice(m.Rules, func(i, j int) bool {
-		if m.Rules[i].Level != m.Rules[j].Level {
-			return m.Rules[i].Level < m.Rules[j].Level
-		}
-		return m.Rules[i].ID < m.Rules[j].ID
-	})
+	m.Rules = snapshot.Rules
+
 	return m
 }
 
@@ -129,15 +116,17 @@ type ValueCount struct {
 	Count int    `json:"count"`
 }
 type Result struct {
-	Computed int                     `json:"computed"`
-	Total    int                     `json:"total"`
-	Page     int                     `json:"page"`
-	PageSize int                     `json:"page_size"`
-	Rows     []Row                   `json:"rows"`
-	Counts   Counts                  `json:"counts"`
-	Buckets  []Bucket                `json:"buckets"`
-	Fields   map[string][]ValueCount `json:"fields"`
-	Rules    map[string]Counts       `json:"rules"`
+	RuleDefinitions []Rule                  `json:"rule_definitions"`
+	Version         string                  `json:"version"`
+	Computed        int                     `json:"computed"`
+	Total           int                     `json:"total"`
+	Page            int                     `json:"page"`
+	PageSize        int                     `json:"page_size"`
+	Rows            []Row                   `json:"rows"`
+	Counts          Counts                  `json:"counts"`
+	Buckets         []Bucket                `json:"buckets"`
+	Fields          map[string][]ValueCount `json:"fields"`
+	Rules           map[string]Counts       `json:"rules"`
 }
 
 func validState(state string) bool {
@@ -148,6 +137,11 @@ func validState(state string) bool {
 //
 //nolint:gocyclo
 func (s *Service) validate(q Query) error {
+	return validateQueryRules(q, s.conf.GetRules())
+}
+
+//nolint:gocyclo
+func validateQueryRules(q Query, rules []model.EventRule) error {
 	if q.Start >= q.End || uint64(q.End)-uint64(q.Start) > uint64(maxRange) {
 		return errors.New("时间范围必须递增且不超过 31 天")
 	}
@@ -159,7 +153,7 @@ func (s *Service) validate(q Query) error {
 	}
 	if q.Rule != "" {
 		found := false
-		for _, r := range s.conf.GetRules() {
+		for _, r := range rules {
 			if r.GetUniqueID() == q.Rule {
 				found = true
 			}
@@ -181,8 +175,10 @@ func (s *Service) Query(q Query) (Result, error) {
 
 // QueryContext evaluates a complete query window before applying display filters.
 func (s *Service) QueryContext(ctx context.Context, q Query) (Result, error) {
-	result := Result{Page: q.Page, PageSize: q.PageSize, Rows: []Row{}, Fields: map[string][]ValueCount{}, Rules: map[string]Counts{}}
-	err := s.validate(q)
+	snapshot := s.conf.RuleSnapshot()
+	rules := config.RuleModels(snapshot.Rules)
+	result := Result{RuleDefinitions: snapshot.Rules, Version: snapshot.Version, Page: q.Page, PageSize: q.PageSize, Rows: []Row{}, Fields: map[string][]ValueCount{}, Rules: map[string]Counts{}}
+	err := validateQueryRules(q, rules)
 	if err != nil {
 		return result, err
 	}
@@ -206,7 +202,7 @@ func (s *Service) QueryContext(ctx context.Context, q Query) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	events, err := flr.Evaluate(raw, s.conf)
+	events, err := flr.EvaluateRules(raw, s.conf.TimeKey, rules)
 	if err != nil {
 		return result, errors.New("规则计算失败，请检查规则表达式")
 	}
@@ -218,7 +214,6 @@ func (s *Service) QueryContext(ctx context.Context, q Query) (Result, error) {
 	q.Filters = mergeFilters(q.Filters)
 	rows := make([]Row, 0, len(events))
 	fields := map[string]map[string]int{}
-	rules := s.conf.GetRules()
 	for _, rule := range rules {
 		result.Rules[rule.GetUniqueID()] = Counts{}
 	}

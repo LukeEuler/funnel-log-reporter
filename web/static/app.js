@@ -1,6 +1,7 @@
 import {request} from './api.js';
 import {$,node,badge,labels,localInput,dateLabel,field,highlight} from './dom.js';
 import {renderChart} from './chart.js';
+import {initRuleEditor} from './rules.js';
 const state={meta:null,result:null,filters:[],columns:[],fields:new Set(),page:1,loading:false,sequence:0,detail:null};
 let timer;
 function showError(error){$('notice').className='error';$('notice').textContent=error.message||String(error);}
@@ -15,6 +16,7 @@ async function load(reset=true){
  $('notice').className='';$('notice').textContent='正在查询并计算规则…';
  try{
   const result=await request('/api/query',q);if(sequence!==state.sequence)return;
+  if(result.version!==state.meta.version){state.meta.version=result.version;state.meta.rules=result.rule_definitions;syncRuleChoices();}
   state.result=result;Object.keys(result.fields).forEach(key=>state.fields.add(key));render(q);
   $('notice').textContent=`查询完成 · ${new Date().toLocaleTimeString('zh-CN',{hour12:false})} · 时间范围左开右闭 · 单次最多 ${state.meta.max_logs.toLocaleString()} 条`;
  }catch(error){if(sequence===state.sequence){showError(error);$('computed').textContent='查询失败，以下保留上次结果';}}
@@ -91,8 +93,17 @@ $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.write
 async function init(){
  try{state.meta=await request('/api/meta');state.columns=state.meta.columns?.length?[...state.meta.columns]:['component','chain','message'];state.columns.forEach(c=>state.fields.add(c));
  $('source').textContent=`${state.meta.source} 数据源`;$('rule-count').textContent=state.meta.rules.length;$('time-field').textContent=`时间字段 ${state.meta.time_field}`;$('timezone').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ initRuleEditor(state.meta,query,async()=>{
+  syncRuleChoices();await load();
+ });
+ $('work-mode').textContent=state.meta.rules_write_enable?'规则应用已启用':'只读工作台';
  for(const rule of state.meta.rules){const option=node('option',rule.name||rule.id);option.value=rule.id;$('rule').append(option);}
  setRange(state.meta.start,state.meta.end);if(state.meta.empty){$('notice').textContent='Mock 文件为空，请更换文件并重启。';$('refresh').disabled=true;renderFields();renderRules();return;}await load();
  }catch(error){showError(error);}
+}
+function syncRuleChoices(){
+ const selected=$('rule').value;$('rule').replaceChildren(new Option('全部规则',''),...state.meta.rules.map(r=>new Option(r.name||r.id,r.id)));
+ if(state.meta.rules.some(r=>r.id===selected))$('rule').value=selected;
+ $('rule-count').textContent=state.meta.rules.length;$('work-mode').textContent=state.meta.rules_write_enable?'规则应用已启用':'只读工作台';
 }
 init();

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -26,10 +27,22 @@ func main() {
 	configFile := flag.String("c", "config.toml", "set the config file path")
 	dumpMode := flag.Bool("dump", false, "download ES logs as JSONL and exit without notifications")
 	mockFile := flag.String("mock", "", "read logs from a JSONL snapshot instead of ES")
+	mockTime := flag.String("mock-time", "align", "mock timestamps: align to now (default) or original")
 	from := flag.String("from", "", "dump start time (RFC3339, requires -to)")
 	to := flag.String("to", "", "dump end time (RFC3339, requires -from)")
 	out := flag.String("out", "logs.jsonl", "dump output file (must not exist)")
 	flag.Parse()
+	mockTimeSet := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "mock-time" {
+			mockTimeSet = true
+		}
+	})
+	optionErr := validateMockTime(*mockFile, *mockTime, mockTimeSet)
+	if optionErr != nil {
+		fmt.Fprintln(os.Stderr, optionErr)
+		os.Exit(2)
+	}
 	if *dumpMode && *mockFile != "" {
 		fmt.Fprintln(os.Stderr, "-dump and -mock cannot be used together")
 		os.Exit(2)
@@ -50,7 +63,7 @@ func main() {
 
 	var input source.Reader
 	if *mockFile != "" {
-		file, err := source.OpenJSONL(*mockFile, config.Conf.Es.RangeTimeName)
+		file, err := loadMockInput(*mockFile, *mockTime, config.Conf)
 		if err != nil {
 			log.Entry.WithError(err).Fatal("cannot load mock input")
 		}
@@ -64,8 +77,15 @@ func main() {
 		input = client
 	}
 	var httpServer *web.Server
+	service := web.New(config.Conf, input)
 	if config.Conf.Web.Enable {
-		server, err := web.Listen(config.Conf.Web.Address, web.New(config.Conf, input).Handler())
+		if config.Conf.Web.RulesWriteEnable {
+			_, err := config.Conf.OpenRuleStore(*configFile)
+			if err != nil {
+				log.Entry.WithError(err).Fatal("cannot initialize rule store")
+			}
+		}
+		server, err := web.Listen(config.Conf.Web.Address, service.Handler())
 		if err != nil {
 			log.Entry.WithError(err).Fatal("cannot start Web server")
 		}
@@ -76,12 +96,41 @@ func main() {
 	if err != nil {
 		log.Entry.WithError(err).Fatal(err)
 	}
+	service.SetRuleGuard(p.ApplyRules)
 
 	jobs := []func(chan struct{}){p.Loop}
 	if httpServer != nil {
 		jobs = append(jobs, httpServer.Loop)
 	}
 	doLoopJobs(jobs...)
+}
+
+func validateMockTime(mockFile, mode string, explicit bool) error {
+	if mode != "align" && mode != "original" {
+		return errors.New("-mock-time must be align or original")
+	}
+	if explicit && mockFile == "" {
+		return errors.New("-mock-time requires -mock")
+	}
+	return nil
+}
+
+func loadMockInput(path, mode string, conf *config.Config) (*source.JSONL, error) {
+	file, err := source.OpenJSONL(path, conf.Es.RangeTimeName)
+	if err != nil {
+		return nil, err
+	}
+	if mode == "original" {
+		log.Entry.Info("Mock time mode=original; retaining historical timestamps")
+		return file, nil
+	}
+	var offset int64
+	file, offset, err = file.AlignTo(time.Now(), conf.TimeKey...)
+	if err != nil {
+		return nil, err
+	}
+	log.Entry.Infof("Mock time mode=align offset_seconds=%+d; in-memory timestamps only, source file unchanged", offset)
+	return file, nil
 }
 
 func doLoopJobs(jobs ...func(chan struct{})) {

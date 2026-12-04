@@ -24,8 +24,9 @@ func New(configPath string) {
 
 type Config struct {
 	Web struct {
-		Enable  bool   `toml:"enable"`
-		Address string `toml:"address"`
+		Enable           bool   `toml:"enable"`
+		Address          string `toml:"address"`
+		RulesWriteEnable bool   `toml:"rules_write_enable"`
 	} `toml:"web"`
 	CheckInterval int64      `toml:"check_interval_s"` // 最小 10s
 	Duration      int64      `toml:"duration_s"`
@@ -68,7 +69,8 @@ type Config struct {
 		Secret string `toml:"secret"`
 	} `toml:"lark"`
 
-	Rules map[string]*rule `toml:"rules"`
+	Rules     map[string]*rule `toml:"rules"`
+	ruleStore *RuleStore
 }
 
 type rule struct {
@@ -118,6 +120,9 @@ func (c *Config) ToEsConfig() *es.Config {
 }
 
 func (c *Config) GetRules() []model.EventRule {
+	if c.ruleStore != nil {
+		return RuleModels(c.ruleStore.Snapshot().Rules)
+	}
 	result := make([]model.EventRule, 0, len(c.Rules))
 	for id, item := range c.Rules {
 		temp := item.toEventRuleInfo(id)

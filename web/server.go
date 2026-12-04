@@ -21,6 +21,9 @@ func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/meta", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.Metadata()) })
 	mux.HandleFunc("POST /api/query", s.handleQuery)
+	mux.HandleFunc("POST /api/rules/validate", s.handleRuleValidation)
+	mux.HandleFunc("POST /api/rules/preview", s.handlePreview)
+	mux.HandleFunc("POST /api/rules/apply", s.handleApplyRules)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "接口不存在或请求方法不正确", http.StatusNotFound)
 	})
