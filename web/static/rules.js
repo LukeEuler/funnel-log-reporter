@@ -1,13 +1,14 @@
 import {request} from './api.js';
 import {$,node,badge,labels,dateLabel} from './dom.js';
+import {initHistory} from './history.js';
 
 // Drafts are page-local. Application is explicitly reviewed and version checked.
 export function initRuleEditor(meta,getQuery,onApplied=()=>{}){
- let draft=null, revision=0, result=null, previewQuery=null, busy=false;
+ let draft=null, revision=0, result=null, previewQuery=null, busy=false,rollbackTarget=null;
  const numeric=['level','start','end','duration','times'];
  const titles={id:'稳定 ID',name:'名称',content:'条件表达式',level:'等级',mutex:'互斥',start:'开始（秒，0 不限）',end:'结束（秒，0 不限）',duration:'窗口（秒，0 按 1 秒）',times:'次数（严格大于）'};
  const notice=(text,error=false)=>{const el=$('draft-notice');el.textContent=text;el.className=error?'error':'';};
- const invalidate=()=>{revision++;result=null;$('preview-panel').hidden=true;$('apply-review').hidden=true;$('review-apply').disabled=true;notice('未应用 · 草稿已修改，请重新校验或预览');};
+ const invalidate=(preserveTarget=false)=>{revision++;result=null;if(!preserveTarget){rollbackTarget=null;$('rollback-candidate').hidden=true;}$('preview-panel').hidden=true;$('apply-review').hidden=true;$('review-apply').disabled=true;notice('未应用 · 草稿已修改，请重新校验或预览');};
  const writeStatus=()=>{$('write-status').textContent=meta.rules_write_enable?'正式应用已启用 · 先对比效果，再检查应用差异': '正式应用未启用 · 仍可编辑草稿、校验和预览';};
  writeStatus();
  const newID=()=>`draft-${[...crypto.getRandomValues(new Uint32Array(4))].map(n=>n.toString(16).padStart(8,'0')).join('')}`;
@@ -81,7 +82,13 @@ export function initRuleEditor(meta,getQuery,onApplied=()=>{}){
   }));
   $('preview-empty').hidden=rows.length!==0;$('preview-page').textContent=`第 ${result.page} / ${Math.max(1,Math.ceil(result.total/result.page_size))} 页`;updatePages();
  }
- $('edit-rules').addEventListener('click',()=>{if(draft===null){draft=structuredClone(meta.rules);render();}$('rule-editor').showModal();});
+ function openEditor(){if(draft===null){draft=structuredClone(meta.rules);render();}if(!$('rule-editor').open)$('rule-editor').showModal();}
+ $('edit-rules').addEventListener('click',openEditor);
+ initHistory(meta,{openEditor,fieldLabels:titles,isBusy:()=>busy,loadCandidate:value=>{
+  invalidate();draft=structuredClone(value.rules);rollbackTarget={version:value.version,digest:value.digest};render();
+  $('rollback-candidate').hidden=false;$('rollback-candidate').textContent=`回退候选 ${value.version} · 编辑任何字段后将转为普通草稿。`;
+  notice('历史版本已载入草稿，正式规则未修改。请先对比效果，再检查差异。');
+ }});
  $('close-editor').addEventListener('click',()=>$('rule-editor').close());
  $('add-rule').addEventListener('click',()=>{draft.push({id:newID(),name:'新规则',content:'',level:0,mutex:false,start:0,end:0,duration:0,times:0});invalidate();render();});
  $('discard-rules').addEventListener('click',()=>{draft=structuredClone(meta.rules);invalidate();render();notice('已取消全部修改，恢复正式规则');});
@@ -92,7 +99,7 @@ export function initRuleEditor(meta,getQuery,onApplied=()=>{}){
  $('review-apply').addEventListener('click',()=>{
   if(busy||!result||!meta.rules_write_enable)return;
   if(result.base_version!==meta.version){notice('正式规则已变化，请刷新基线后重新预览',true);return;}
-  reviewed={rules:payload(),base_version:result.base_version,revision};
+  reviewed={rules:payload(),base_version:result.base_version,revision,rollback:rollbackTarget?{...rollbackTarget}:null};
   const before=new Map(meta.rules.map(r=>[r.id,r]));const after=new Map(reviewed.rules.map(r=>[r.id,r]));
   const rows=[];
   for(const id of new Set([...before.keys(),...after.keys()])){
@@ -103,7 +110,8 @@ export function initRuleEditor(meta,getQuery,onApplied=()=>{}){
   }
   $('apply-diff').replaceChildren(...rows);$('confirm-apply').disabled=!rows.length;
   if(!rows.length)$('apply-diff').append(node('p','规则没有变化，无需应用。'));
-  $('apply-baseline').textContent=`基线版本 ${reviewed.base_version} · 整套规则 ${meta.rules.length} → ${reviewed.rules.length} 条`;
+  $('apply-title').textContent=reviewed.rollback?'确认回退规则版本':'确认正式规则变更';$('confirm-apply').textContent=reviewed.rollback?'确认回退并生成新版本':'确认保存并应用';
+  $('apply-baseline').textContent=`基线版本 ${reviewed.base_version} · 整套规则 ${meta.rules.length} → ${reviewed.rules.length} 条${reviewed.rollback?' · 回退来源 '+reviewed.rollback.version:''}`;
   $('apply-review').hidden=false;$('apply-review').scrollIntoView({block:'start'});
  });
  $('cancel-apply').addEventListener('click',()=>{$('apply-review').hidden=true;reviewed=null;});
@@ -112,13 +120,13 @@ export function initRuleEditor(meta,getQuery,onApplied=()=>{}){
   busy=true;for(const el of $('rule-editor').querySelectorAll('button,input,textarea'))el.disabled=true;
   let applied=null;
   try{
-   applied=await request('/api/rules/apply',{base_version:reviewed.base_version,rules:reviewed.rules});
+   applied=reviewed.rollback?await request('/api/rules/rollback',{base_version:reviewed.base_version,target_version:reviewed.rollback.version,target_digest:reviewed.rollback.digest}):await request('/api/rules/apply',{base_version:reviewed.base_version,rules:reviewed.rules});
    Object.assign(meta,await request('/api/meta'));draft=structuredClone(meta.rules);invalidate();render();writeStatus();await onApplied();
    notice(`已保存并应用版本 ${applied.version} · 静默重算缓存 ${applied.recomputed} 条${applied.warning?' · '+applied.warning:''}`);
   }catch(error){
    if(applied){invalidate();notice(`版本 ${applied.version} 已应用，但页面刷新失败，请重新加载页面。${applied.warning||''}`,true);}
    else if(error.status===409){
-    invalidate();
+    invalidate(true);
     try{Object.assign(meta,await request('/api/meta'));writeStatus();await onApplied();}catch{}
     notice('应用冲突：正式规则或磁盘配置已变化。草稿已保留，请重新对比基线；若磁盘由外部编辑，请重启服务加载后再操作。',true);
    }else {invalidate();notice(`应用未完成或结果未确认：${error.message}。请刷新正式基线检查结果后再操作。`,true);}

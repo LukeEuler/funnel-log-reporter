@@ -165,6 +165,7 @@
           </section>
           <section id="rules-panel" hidden>
             <button id="edit-rules" type="button">编辑规则草稿</button>
+            <button id="view-history" type="button">规则历史</button>
             <p class="side-caption">
               点击规则，联动日志与着色
             </p>
@@ -270,9 +271,16 @@
     <dialog id="rule-editor" aria-labelledby="editor-title">
       <div class="detail-heading"><div><span class="eyebrow">RULE LAB</span><h2 id="editor-title">规则草稿</h2></div><button id="close-editor" type="button">关闭并保留草稿</button></div>
       <p class="method-note">草稿仅保留在当前页面，刷新后丢弃。校验和预览不会保存配置或发送通知。正式应用需先预览，再核对差异并确认。</p>
-      <div class="editor-actions"><button id="add-rule" type="button">＋ 新增规则</button><button id="validate-rules" type="button">校验草稿</button><button id="preview-rules" class="primary" type="button">对比效果</button><button id="review-apply" type="button" disabled>检查应用差异</button><button id="discard-rules" type="button">取消全部修改</button></div>
+      <div class="editor-actions"><button id="add-rule" type="button">＋ 新增规则</button><button id="validate-rules" type="button">校验草稿</button><button id="preview-rules" class="primary" type="button">对比效果</button><button id="review-apply" type="button" disabled>检查应用差异</button><button id="discard-rules" type="button">取消全部修改</button><button id="editor-history" type="button">版本历史</button></div>
       <p id="write-status" class="method-note"></p>
       <div id="draft-notice" role="status" aria-live="polite"></div>
+      <section id="rule-history-panel" hidden aria-labelledby="history-title">
+        <div class="detail-heading"><h2 id="history-title">规则版本历史</h2><div><button id="refresh-history" type="button">刷新历史</button><button id="close-history" type="button">收起历史</button></div></div>
+        <p class="method-note">历史只读查看。载入旧版本会替换当前草稿；正式回退仍需预览、检查差异并确认。仅展示已保留记录，原始基线可能没有创建时间。</p>
+        <p id="history-notice" role="status" aria-live="polite"></p>
+        <div class="history-layout"><div id="history-list"></div><div id="history-detail"></div></div>
+      </section>
+      <p id="rollback-candidate" class="method-note" hidden></p>
       <div id="draft-list"></div>
       <section id="apply-review" hidden aria-labelledby="apply-title">
         <h2 id="apply-title">确认正式规则变更</h2>

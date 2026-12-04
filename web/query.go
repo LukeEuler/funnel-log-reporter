@@ -31,10 +31,11 @@ const maxRange = int64(31 * 24 * time.Hour / time.Millisecond)
 
 // Service only owns read-only configuration and the selected input, never alert state.
 type Service struct {
-	conf  *config.Config
-	input source.Reader
-	busy  chan struct{}
-	guard config.RuleGuard
+	conf    *config.Config
+	input   source.Reader
+	busy    chan struct{}
+	guard   config.RuleGuard
+	history *config.RuleHistoryReader
 }
 
 func New(conf *config.Config, input source.Reader) *Service {

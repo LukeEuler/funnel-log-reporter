@@ -31,10 +31,12 @@ type RuleStore struct {
 	fail func(string) error
 }
 type RuleHistory struct {
-	At       time.Time    `json:"at"`
-	Before   RuleSnapshot `json:"before"`
-	After    RuleSnapshot `json:"after"`
-	FileHash string       `json:"file_hash"`
+	Operation     string       `json:"operation,omitempty"`
+	SourceVersion string       `json:"source_version,omitempty"`
+	At            time.Time    `json:"at"`
+	Before        RuleSnapshot `json:"before"`
+	After         RuleSnapshot `json:"after"`
+	FileHash      string       `json:"file_hash"`
 }
 type ApplyResult struct {
 	Version    string `json:"version"`
@@ -296,6 +298,10 @@ func (s *RuleStore) recoverHistory() error {
 func (s *RuleStore) Apply(ctx context.Context, base string, rules []Rule, guard RuleGuard) (ApplyResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.applyLocked(ctx, base, rules, guard, "apply", "")
+}
+
+func (s *RuleStore) applyLocked(ctx context.Context, base string, rules []Rule, guard RuleGuard, operation, source string) (ApplyResult, error) {
 	result := ApplyResult{}
 	err := ctx.Err()
 	if err != nil {
@@ -325,17 +331,19 @@ func (s *RuleStore) Apply(ctx context.Context, base string, rules []Rule, guard 
 	if guard == nil {
 		return result, errors.New("告警重算入口未连接")
 	}
-	commit := func() error { return s.publishCandidate(ctx, mode, candidate, before, next, &result) }
+	commit := func() error {
+		return s.publishCandidate(ctx, mode, candidate, before, next, &result, operation, source)
+	}
 	result.Recomputed, err = guard(append([]Rule{}, next.Rules...), commit)
 	return result, err
 }
 
-func (s *RuleStore) publishCandidate(ctx context.Context, mode os.FileMode, candidate []byte, before, next RuleSnapshot, result *ApplyResult) error {
+func (s *RuleStore) publishCandidate(ctx context.Context, mode os.FileMode, candidate []byte, before, next RuleSnapshot, result *ApplyResult, operation, source string) error {
 	commitErr := ctx.Err()
 	if commitErr != nil {
 		return commitErr
 	}
-	pending, commitErr := s.prepareHistory(RuleHistory{time.Now(), before, next, fileDigest(candidate)})
+	pending, commitErr := s.prepareHistory(RuleHistory{At: time.Now(), Before: before, After: next, FileHash: fileDigest(candidate), Operation: operation, SourceVersion: source})
 	if commitErr != nil {
 		return errors.New("规则历史准备失败")
 	}

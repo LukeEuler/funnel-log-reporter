@@ -103,4 +103,16 @@ duration=60
 	if err == nil || p.lastEventTime != previousTime || p.lastLogs != previousCount || calls.Load() != 1 {
 		t.Fatal("failed commit changed dedup state")
 	}
+	target, err := config.NewRuleHistoryReader(path).Get(result.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.Rollback(context.Background(), store.Snapshot().Version, target.Version, target.Digest, p.ApplyRules, func(_ []config.Rule) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.work()
+	if calls.Load() != 1 || p.lastLogs != 3 {
+		t.Fatal("rollback replayed cache or failed to recalculate it")
+	}
 }

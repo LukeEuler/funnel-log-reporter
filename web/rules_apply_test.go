@@ -35,6 +35,7 @@ func writableService(t *testing.T) *Service {
 		t.Fatal(err)
 	}
 	s.conf.Web.RulesWriteEnable = true
+	s.SetRuleHistory(config.NewRuleHistoryReader(path))
 	s.SetRuleGuard(func(_ []config.Rule, commit func() error) (int, error) { return 4, commit() })
 	return s
 }

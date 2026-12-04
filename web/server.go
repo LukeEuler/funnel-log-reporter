@@ -24,6 +24,9 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/rules/validate", s.handleRuleValidation)
 	mux.HandleFunc("POST /api/rules/preview", s.handlePreview)
 	mux.HandleFunc("POST /api/rules/apply", s.handleApplyRules)
+	mux.HandleFunc("GET /api/rules/history", s.handleRuleHistory)
+	mux.HandleFunc("GET /api/rules/history/{version}", s.handleRuleHistoryVersion)
+	mux.HandleFunc("POST /api/rules/rollback", s.handleRollbackRules)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "接口不存在或请求方法不正确", http.StatusNotFound)
 	})

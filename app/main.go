@@ -79,6 +79,7 @@ func main() {
 	var httpServer *web.Server
 	service := web.New(config.Conf, input)
 	if config.Conf.Web.Enable {
+		service.SetRuleHistory(config.NewRuleHistoryReader(*configFile))
 		if config.Conf.Web.RulesWriteEnable {
 			_, err := config.Conf.OpenRuleStore(*configFile)
 			if err != nil {

@@ -786,3 +786,12 @@ body.loading #refresh {
 #apply-review { margin:24px 0; border:2px solid var(--accent); padding:18px; border-radius:6px; }
 #apply-diff pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 #apply-review,#preview-panel { scroll-margin-top:90px; }
+#rule-history-panel { border:1px solid var(--line); padding:18px; margin:16px 0; border-radius:6px; }
+.history-layout { display:grid; grid-template-columns:minmax(210px,1fr) minmax(0,2fr); gap:18px; align-items:start; }
+#history-list { max-height:420px; overflow:auto; }
+.history-version { display:grid; gap:6px; width:100%; text-align:left; margin:8px 0; padding:12px; }
+.history-version code,.history-version-detail { overflow-wrap:anywhere; }
+.history-version small { color:var(--muted); }
+.history-difference { border-left:2px solid var(--accent); padding-left:10px; margin:12px 0; }
+#history-notice.error { color:#ae3c32; }
+@media(max-width:700px){.history-layout{grid-template-columns:1fr;}#history-list{max-height:180px;}}
