@@ -80,9 +80,8 @@ it("requires preview and explicit review before saving, then refreshes metadata"
     <RuleEditor
       meta={meta}
       query={defaultQuery(meta)}
-      open
-      initialTab="draft"
-      onClose={() => {}}
+      page="draft"
+      onNavigate={() => {}}
       onMeta={() => {}}
       onCommitted={committed}
     />,
@@ -117,9 +116,8 @@ it("shows validation problems and never requests preview for invalid rules", asy
     <RuleEditor
       meta={meta}
       query={defaultQuery(meta)}
-      open
-      initialTab="draft"
-      onClose={() => {}}
+      page="draft"
+      onNavigate={() => {}}
       onMeta={() => {}}
       onCommitted={async () => {}}
     />,
@@ -164,9 +162,8 @@ it("invalidates a completed preview when editing and disables writes in read-onl
     <RuleEditor
       meta={{ ...meta, rules_write_enable: false }}
       query={defaultQuery(meta)}
-      open
-      initialTab="draft"
-      onClose={() => {}}
+      page="draft"
+      onNavigate={() => {}}
       onMeta={() => {}}
       onCommitted={async () => {}}
     />,

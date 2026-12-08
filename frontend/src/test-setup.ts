@@ -9,3 +9,11 @@ HTMLDialogElement.prototype.close = function () {
 Element.prototype.scrollIntoView = vi.fn();
 
 Element.prototype.scrollTo = vi.fn();
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.setPointerCapture = () => {};
+Element.prototype.releasePointerCapture = () => {};
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

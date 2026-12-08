@@ -3,9 +3,7 @@ import {
   ArrowRight,
   CheckCheck,
   Copy,
-  FileEdit,
   FlaskConical,
-  History,
   Plus,
   RotateCcw,
   Save,
@@ -13,7 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { ApiError, request } from "./api";
-import { Button, Empty, Modal, Notice, RuleDiff, cn } from "./components";
+import { Button, Empty, Notice, RuleDiff, cn } from "./components";
 import { diffRules, fields, newRule } from "./lib";
 import { HistoryPanel } from "./HistoryPanel";
 import { PreviewPanel } from "./PreviewPanel";
@@ -36,27 +34,26 @@ interface Review {
 }
 interface Props {
   meta: Metadata;
-  open: boolean;
-  initialTab: "draft" | "history";
+  page: "logs" | "draft" | "history";
+  onNavigate: (page: "draft" | "history") => void;
+  onBusyChange?: (busy: boolean) => void;
   query: Query;
-  onClose: () => void;
   onMeta: (meta: Metadata) => void;
   onCommitted: (meta: Metadata) => Promise<void>;
 }
 const numbers = ["level", "start", "end", "duration", "times"] as const;
 export function RuleEditor({
   meta,
-  open,
-  initialTab,
+  page,
+  onNavigate,
+  onBusyChange,
   query,
-  onClose,
   onMeta,
   onCommitted,
 }: Props) {
   const [draft, setDraft] = useState<Rule[]>(() => structuredClone(meta.rules));
   const [selected, setSelected] = useState(meta.rules[0]?.id ?? "");
-  const [tab, setTab] = useState(initialTab),
-    [target, setTarget] = useState<Target | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null),
     [review, setReview] = useState<Review | null>(null);
   const [errors, setErrors] = useState<ValidationError[]>([]),
@@ -74,8 +71,8 @@ export function RuleEditor({
       reviewRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [review]);
   useEffect(() => {
-    if (open) setTab(initialTab);
-  }, [open, initialTab]);
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
   const current = draft.find((r) => r.id === selected);
   const changed = diffRules(meta.rules, draft).length;
   function message(text: string, error = false) {
@@ -184,7 +181,7 @@ export function RuleEditor({
     setDraft(structuredClone(value.rules));
     setSelected(value.rules[0]?.id ?? "");
     setTarget({ version: value.version, digest: value.digest });
-    setTab("draft");
+    onNavigate("draft");
     message("历史版本已载入草稿，正式规则未修改。请先对比效果，再检查差异。");
   }
   function openReview() {
@@ -253,51 +250,21 @@ export function RuleEditor({
     }
   }
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="规则工作室"
-      eyebrow="RULE STUDIO"
-      wide
-      busy={busy}
-      actions={
-        <>
-          <span className="caption">草稿仅保留在当前页面，刷新后丢弃。</span>
-          <Button disabled={busy} onClick={onClose}>
-            关闭并保留草稿
-          </Button>
-        </>
-      }
+    <section
+      className="panel rule-studio"
+      hidden={page === "logs"}
+      aria-label={page === "history" ? "版本历史页面" : "规则草稿页面"}
     >
-      <div className="studio-topline">
-        <div className="segmented">
-          <Button
-            variant="ghost"
-            className={cn(tab === "draft" && "active")}
-            disabled={busy}
-            onClick={() => setTab("draft")}
-          >
-            <FileEdit size={15} />
-            草稿编辑
-          </Button>
-          <Button
-            variant="ghost"
-            className={cn(tab === "history" && "active")}
-            disabled={busy}
-            onClick={() => setTab("history")}
-          >
-            <History size={15} />
-            版本历史
-          </Button>
-        </div>
-        <span
-          className={cn("tag", meta.rules_write_enable ? "tag-success" : "")}
-        >
+      <div className="studio-page-meta">
+        <span className="caption">
+          草稿在页面切换时保留，刷新后丢弃。预览使用日志页的查询条件。
+        </span>
+        <span className={cn("tag", meta.rules_write_enable && "tag-success")}>
           {meta.rules_write_enable ? "正式应用已启用" : "只读预览模式"}
         </span>
       </div>
       <Notice error={isError}>{notice}</Notice>
-      {tab === "history" ? (
+      {page === "history" ? (
         <HistoryPanel meta={meta} busy={busy} onLoad={loadVersion} />
       ) : (
         <>
@@ -567,6 +534,6 @@ export function RuleEditor({
           )}
         </>
       )}
-    </Modal>
+    </section>
   );
 }
