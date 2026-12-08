@@ -14,6 +14,147 @@ import { Badge, Button, JsonBlock } from "./components";
 import { dateLabel, display, field } from "./lib";
 import type { Row, Rule } from "./types";
 
+function matchedRules(row: Row) {
+  return Object.entries(row.rules)
+    .filter(([, state]) => state === "hit" || state === "pending")
+    .sort(([a, stateA], [b, stateB]) =>
+      stateA === stateB ? a.localeCompare(b) : stateA === "hit" ? -1 : 1,
+    );
+}
+
+function ruleName(rule: Rule | undefined) {
+  return rule ? rule.name.trim() || "未命名规则" : "规则定义不可用";
+}
+
+function MatchRuleRow({
+  rule,
+  state,
+  index,
+}: {
+  rule: Rule | undefined;
+  state: Row["state"];
+  index: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const contentId = useId();
+  const name = ruleName(rule);
+  const time = (seconds: number) =>
+    seconds === 0
+      ? "不限"
+      : new Date(seconds * 1000).toLocaleString("zh-CN", { hour12: false });
+  return (
+    <>
+      <tr>
+        <td>
+          <button
+            type="button"
+            className="rule-detail-toggle"
+            aria-label={`${open ? "收起" : "展开"}规则详情 ${name}（${index + 1}）`}
+            aria-expanded={open}
+            aria-controls={contentId}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            <span>{name}</span>
+          </button>
+        </td>
+        <td>
+          <Badge state={state}>
+            {state === "hit" ? "达到阈值" : "匹配，未达阈值"}
+          </Badge>
+        </td>
+      </tr>
+      {open && (
+        <tr className="rule-config-row">
+          <td colSpan={2}>
+            <section
+              id={contentId}
+              className="rule-configuration"
+              aria-label={`${name}的规则详情`}
+            >
+              {rule ? (
+                <dl>
+                  <div className="rule-expression-detail">
+                    <dt>条件表达式</dt>
+                    <dd>
+                      <pre>{rule.content}</pre>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>阈值条件</dt>
+                    <dd>
+                      {Math.max(rule.duration, 1)} 秒内超过 {rule.times} 次
+                      {rule.duration === 0 && (
+                        <small>配置窗口为 0，按 1 秒计算。</small>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>生效时间</dt>
+                    <dd>
+                      <span>开始：{time(rule.start)}</span>
+                      <span>结束：{time(rule.end)}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>等级</dt>
+                    <dd>{rule.level}</dd>
+                  </div>
+                  <div>
+                    <dt>互斥设置</dt>
+                    <dd>{rule.mutex ? "启用" : "未启用"}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="caption">
+                  该匹配结果的规则定义不可用，无法展示配置详情。计算状态仍以引擎返回结果为准。
+                </p>
+              )}
+            </section>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+function RuleMatches({ row, rules }: { row: Row; rules: Rule[] }) {
+  const matches = matchedRules(row);
+  return (
+    <section className="rule-match-details" aria-label="逐规则匹配结果">
+      <p className="caption">
+        匹配 {matches.length} 条规则 ·
+        每条规则的状态独立计算，不受主表汇总状态或规则筛选影响。
+      </p>
+      {matches.length ? (
+        <table className="rule-match-table" aria-label="匹配规则列表">
+          <thead>
+            <tr>
+              <th>规则名称</th>
+              <th>计算状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            {matches.map(([id, state], index) => (
+              <MatchRuleRow
+                key={id}
+                rule={rules.find((rule) => rule.id === id)}
+                state={state}
+                index={index}
+              />
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="rule-match-empty">当前日志没有匹配规则记录。</p>
+      )}
+      <p className="caption rule-match-note">
+        仅展示引擎返回的匹配结果。未列出的规则可能未匹配、不在生效时间内，或被互斥规则跳过，当前结果无法区分原因。
+      </p>
+    </section>
+  );
+}
+
 // Keep arrays and empty objects readable as a single value; expose object leaves
 // using the same dotted paths as the table's field lookup.
 export function documentFields(data: Record<string, unknown>): string[] {
@@ -36,23 +177,25 @@ export function documentFields(data: Record<string, unknown>): string[] {
 
 function DocumentDetails({
   row,
+  rules,
   columns,
   toggleColumn,
   filter,
 }: {
   row: Row;
+  rules: Rule[];
   columns: string[];
   toggleColumn: (name: string) => void;
   filter: (name: string, value: string) => void;
 }) {
-  const [view, setView] = useState<"table" | "json">("table"),
+  const [view, setView] = useState<"table" | "json" | "rules">("table"),
     [search, setSearch] = useState("");
   const id = useId();
   return (
     <section className="document-details" aria-label="日志详情">
       <div className="document-toolbar">
         <div className="segmented" role="tablist" aria-label="日志详情格式">
-          {(["table", "json"] as const).map((value) => (
+          {(["table", "json", "rules"] as const).map((value) => (
             <button
               key={value}
               type="button"
@@ -63,7 +206,18 @@ function DocumentDetails({
               onClick={() => setView(value)}
               className={view === value ? "active" : ""}
             >
-              {value === "table" ? "表格" : "JSON"}
+              {value === "table" ? (
+                "表格"
+              ) : value === "json" ? (
+                "JSON"
+              ) : (
+                <>
+                  规则匹配{" "}
+                  <span className="count-label">
+                    {matchedRules(row).length}
+                  </span>
+                </>
+              )}
             </button>
           ))}
         </div>
@@ -78,6 +232,8 @@ function DocumentDetails({
       >
         {view === "json" ? (
           <JsonBlock value={row.data} />
+        ) : view === "rules" ? (
+          <RuleMatches row={row} rules={rules} />
         ) : (
           <>
             <input
@@ -328,14 +484,21 @@ export function LogTable({
                       <Badge state={row.state} />
                     </td>
                     <td>
+                      <span className="rule-match-count">
+                        匹配 {matchedRules(row).length} 条
+                      </span>
                       <div className="row-rules">
-                        {Object.entries(row.rules).map(([name, state]) => (
-                          <Badge key={name} state={state}>
-                            {rules.find((rule) => rule.id === name)?.name ||
-                              name}
-                          </Badge>
+                        {matchedRules(row).map(([name, state]) => (
+                          <span
+                            key={name}
+                            title={`${ruleName(rules.find((rule) => rule.id === name))} · ${state === "hit" ? "达到阈值" : "匹配，未达阈值"}`}
+                          >
+                            <Badge state={state}>
+                              {ruleName(rules.find((rule) => rule.id === name))}
+                            </Badge>
+                          </span>
                         ))}
-                        {!Object.keys(row.rules).length && (
+                        {!matchedRules(row).length && (
                           <span className="muted">—</span>
                         )}
                       </div>
@@ -367,6 +530,7 @@ export function LogTable({
                       <td colSpan={3 + columns.length}>
                         <DocumentDetails
                           row={row}
+                          rules={rules}
                           columns={columns}
                           toggleColumn={toggleColumn}
                           filter={onFilter}
