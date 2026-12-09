@@ -30,7 +30,7 @@ func newDing(url, secret string, mobiles []string) *ding {
 }
 
 func (d *ding) Send(title, body string, notify bool) error {
-	content := title + "\n\n" + body
+	content := DingTextContent(title, body)
 
 	timestamp := time.Now().Unix() * 1000
 	stringTimestamp := strconv.FormatInt(timestamp, 10)
@@ -90,3 +90,6 @@ func ghmac(key, data []byte) []byte {
 	_, _ = h.Write(data)
 	return h.Sum(nil)
 }
+
+// DingTextContent is the exact text sent to DingTalk, without delivery metadata.
+func DingTextContent(title, body string) string { return title + "\n\n" + body }

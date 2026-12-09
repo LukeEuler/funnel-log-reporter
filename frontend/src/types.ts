@@ -55,7 +55,19 @@ export interface Bucket extends Counts {
   start: number;
   end: number;
 }
+export interface AlarmPreview {
+  eligible: number;
+  unmatched: number;
+  hit: number;
+  messages: {
+    channel: string;
+    enabled: boolean;
+    title: string;
+    content: string;
+  }[];
+}
 export interface Result {
+  alert_preview?: AlarmPreview;
   version: string;
   rule_definitions: Rule[];
   computed: number;

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { urlColumns, urlQuery, viewSearch } from "./viewUrl";
-import { defaultQuery } from "./lib";
+import { defaultQuery, localInput, secondRange } from "./lib";
 import type { Metadata } from "./types";
 const meta = { start: 1000, end: 5000, rules: [{ id: "errors" }] } as Metadata;
 it("round trips ordered fields and a complete query with special characters", () => {
@@ -41,4 +41,18 @@ it("ignores invalid state, stale rules and malformed filters", () => {
   expect(
     urlColumns("?columns=message&columns=&columns=message&columns=time"),
   ).toEqual(["message", "time"]);
+});
+
+it("uses second precision and expands old millisecond URL bounds outward", () => {
+  const params = new URLSearchParams({
+    from: new Date(1001).toISOString(),
+    to: new Date(4999).toISOString(),
+  });
+  expect(urlQuery(params.toString(), meta)).toMatchObject({
+    start: 1000,
+    end: 5000,
+  });
+  expect(localInput(1234)).toMatch(/T\d{2}:\d{2}:\d{2}$/);
+  expect(localInput(1234)).not.toContain(".");
+  expect(secondRange(1999, 1001)).toEqual({ start: 1999, end: 1001 });
 });

@@ -2443,3 +2443,68 @@ mark {
     pointer-events: auto;
   }
 }
+
+.alarm-preview-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 10px 14px;
+  color: var(--ink-600);
+  font-size: 11px;
+  text-align: left;
+}
+.alarm-preview-toggle .caption {
+  margin-left: auto;
+}
+.alarm-chevron-open {
+  transform: rotate(90deg);
+}
+.alarm-preview-content {
+  border-top: 1px solid var(--border);
+  padding: 12px 14px;
+}
+.alarm-preview-content > .caption {
+  margin: 0 0 10px;
+  line-height: 1.7;
+}
+.alarm-message {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+}
+.alarm-message-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--ink-50);
+  font-size: 11px;
+}
+.alarm-message-heading .button {
+  margin-left: auto;
+}
+.alarm-message pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow: auto;
+  padding: 12px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  user-select: text;
+}
+.alarm-message h3 {
+  margin: 12px 12px 0;
+  font-size: 12px;
+}
+.alarm-preview-empty {
+  color: var(--ink-500);
+  font-size: 11px;
+  margin: 12px 0;
+}

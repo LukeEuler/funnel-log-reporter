@@ -293,3 +293,47 @@ func TestFieldExistenceDisplayFilter(t *testing.T) {
 		}
 	}
 }
+
+func TestMockSecondRangeIncludesFirstAndLastLogs(t *testing.T) {
+	for _, stamps := range [][]string{
+		{"2026-12-03T10:00:00.000Z", "2026-12-03T10:00:02.999Z"},
+		{"2026-12-03T10:00:00.100Z", "2026-12-03T10:00:00.900Z"},
+		{"2026-12-03T10:00:00.000Z"},
+	} {
+		t.Run(strings.Join(stamps, ","), func(t *testing.T) {
+			s := testService(t)
+			var lines []string
+			for _, at := range stamps {
+				lines = append(lines, fmt.Sprintf(`{"@timestamp":%q,"time":%q,"level":"info"}`, at, at))
+			}
+			path := filepath.Join(t.TempDir(), "seconds.jsonl")
+			err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.input, err = source.OpenJSONL(path, "@timestamp")
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := s.Metadata()
+			first, err := time.Parse(time.RFC3339Nano, stamps[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			last, err := time.Parse(time.RFC3339Nano, stamps[len(stamps)-1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Start%1000 != 0 || m.End%1000 != 0 || m.Start >= first.UnixMilli() || m.End < last.UnixMilli() {
+				t.Fatalf("invalid bounds %+v", m)
+			}
+			result, err := s.Query(defaultQuery(s))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Total != len(stamps) {
+				t.Fatalf("lost boundary logs: %d want %d", result.Total, len(stamps))
+			}
+		})
+	}
+}

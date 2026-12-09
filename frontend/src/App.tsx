@@ -23,10 +23,17 @@ import { ApiError, request } from "./api";
 import { Button, CountsView, Empty, cn } from "./components";
 import { LogTable, documentFields } from "./LogTable";
 import { Chart } from "./Chart";
+import { AlertPreview } from "./AlertPreview";
 import { urlColumns, urlQuery, viewSearch } from "./viewUrl";
 import { Select, SelectOption } from "./Select";
 import { RuleEditor } from "./RuleEditor";
-import { dateLabel, labels, localInput, ruleStateLabels } from "./lib";
+import {
+  dateLabel,
+  labels,
+  localInput,
+  ruleStateLabels,
+  secondRange,
+} from "./lib";
 import type { Filter, Metadata, Query, Result } from "./types";
 
 type Page = "logs" | "draft" | "history";
@@ -150,6 +157,7 @@ export function App() {
   queryRef.current = query;
   async function load(q: Query, metadata = meta) {
     if (!metadata) return;
+    q = { ...q, ...secondRange(q.start, q.end) };
     if (
       !Number.isFinite(q.start) ||
       !Number.isFinite(q.end) ||
@@ -243,6 +251,7 @@ export function App() {
   function update(patch: Partial<Query>, submit = false) {
     if (!query) return;
     const next = { ...query, ...patch, page: 1 };
+    Object.assign(next, secondRange(next.start, next.end));
     setQuery(next);
     if (submit) void load(next);
   }
@@ -258,7 +267,8 @@ export function App() {
   function choosePreset(value: string) {
     setPreset(value);
     if (!query || !meta || value === "custom") return;
-    const end = meta.source === "Mock" ? meta.end : Date.now();
+    const end =
+      meta.source === "Mock" ? meta.end : Math.floor(Date.now() / 1000) * 1000;
     const start =
       value === "default"
         ? meta.source === "Mock"
@@ -466,7 +476,7 @@ export function App() {
                       <input
                         aria-label="起始时间"
                         type="datetime-local"
-                        step="0.001"
+                        step="1"
                         value={
                           Number.isFinite(query.start)
                             ? localInput(query.start)
@@ -484,7 +494,7 @@ export function App() {
                       <input
                         aria-label="结束时间"
                         type="datetime-local"
-                        step="0.001"
+                        step="1"
                         value={
                           Number.isFinite(query.end)
                             ? localInput(query.end)
@@ -852,6 +862,13 @@ export function App() {
                     </span>
                   </div>
                 </section>
+                <AlertPreview
+                  failed={error && !!result}
+                  preview={result?.alert_preview}
+                  start={submitted?.start}
+                  end={submitted?.end}
+                  loading={loading}
+                />
                 <section
                   className={cn(
                     "panel table-panel",

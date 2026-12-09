@@ -108,7 +108,7 @@ func TestPreviewMutexThresholdTimeAndEmptyDraft(t *testing.T) {
 		t.Fatalf("mutex/equality: %+v %v", r, err)
 	}
 	draft[0].Times = 1
-	draft[0].Start = (q.Start + 1) / 1000
+	draft[0].Start = r.Rows[len(r.Rows)-1].After.Time / 1000
 	draft[0].End = draft[0].Start + 1
 	r, err = s.PreviewContext(context.Background(), PreviewRequest{q, draft})
 	if err != nil || r.AfterRules["first"].Hit != 2 {

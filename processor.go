@@ -1,7 +1,6 @@
 package flr
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -164,8 +163,7 @@ func (p *Processor) work() {
 	log.Entry.Warnf("%d needs report", len(validEvents))
 	duration := time.Duration(conf.Duration) * time.Second
 	interval := time.Duration(conf.CheckInterval) * time.Second
-	title := fmt.Sprintf("错误: %d/%d(有效/总数) in %s. interval %s",
-		len(validEvents), len(p.lastMessages), duration.String(), interval.String())
+	title := AlertTitle(len(validEvents), len(p.lastMessages), duration, interval)
 
 	change := false
 	for _, item := range validEvents {
@@ -204,44 +202,7 @@ func (p *Processor) groupLogs(events []model.Event, groupKeys [][]string, showKe
 		return "", false
 	}
 
-	type tempRecord struct {
-		groupTag string
-		lastTime int64
-	}
-	sortList := make([]tempRecord, 0, len(groupEventsRecord))
-	for groupTag, lastTime := range groupEventsRecord {
-		sortList = append(sortList, tempRecord{groupTag, lastTime})
-	}
-	sort.SliceStable(sortList, func(i, j int) bool {
-		return sortList[i].lastTime < sortList[j].lastTime
-	})
-
-	buffer := bytes.NewBufferString("")
-
-	for idx, item := range sortList {
-		groupTag := item.groupTag
-		list := collection[groupTag]
-		length := len(list)
-		tagList := strings.Split(groupTag, sep)
-		if idx > 0 {
-			buffer.WriteString("\n")
-		}
-		fmt.Fprintf(buffer, "%v errors %d\n", tagList, length)
-		for _, key := range showKeys {
-			value, ok := list[length-1].GetValueString(key)
-			if ok {
-				fmt.Fprintf(buffer, "%s: %s\n", key, strings.TrimSpace(value))
-			} else {
-				fmt.Fprintf(buffer, "%s -\n", key)
-			}
-		}
-		rule := selectHitRule(list[length-1].GetHitRule())
-		if rule != nil {
-			fmt.Fprintf(buffer, "rule: %s\n", rule.GetContent())
-			fmt.Fprintf(buffer, "threshold: %d次/%s\n", rule.GetTimes(), formatRuleDuration(rule.GetDuration()))
-		}
-	}
-	return buffer.String(), true
+	return formatAlertGroups(groupEventsRecord, collection, showKeys), true
 }
 
 func selectHitRule(hitRules map[string]model.EventRule) model.EventRule {

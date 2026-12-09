@@ -1,4 +1,4 @@
-import { defaultQuery } from "./lib";
+import { defaultQuery, secondRange } from "./lib";
 import type { Filter, Metadata, Query } from "./types";
 
 // Repeated parameters preserve order and field names containing commas.
@@ -19,8 +19,7 @@ export function urlQuery(search: string, meta: Metadata): Query {
     start < end &&
     end - start <= 31 * 86400000
   ) {
-    query.start = start;
-    query.end = end;
+    Object.assign(query, secondRange(start, end));
   }
   query.keyword = (params.get("q") ?? "").slice(0, 1000);
   const rule = params.get("rule");

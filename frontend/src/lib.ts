@@ -20,7 +20,7 @@ export function localInput(ms: number) {
   const d = new Date(ms);
   return new Date(ms - d.getTimezoneOffset() * 60000)
     .toISOString()
-    .slice(0, 23);
+    .slice(0, 19);
 }
 export function dateLabel(ms: number) {
   return (
@@ -48,10 +48,17 @@ export function display(value: unknown) {
       ? JSON.stringify(value)
       : String(value);
 }
+export function secondRange(start: number, end: number) {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end)
+    return { start, end };
+  return {
+    start: Math.floor(start / 1000) * 1000,
+    end: Math.ceil(end / 1000) * 1000,
+  };
+}
 export function defaultQuery(meta: Metadata): Query {
   return {
-    start: meta.start,
-    end: meta.end,
+    ...secondRange(meta.start, meta.end),
     keyword: "",
     rule: "",
     state: "",

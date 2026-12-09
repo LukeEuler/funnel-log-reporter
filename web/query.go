@@ -59,7 +59,7 @@ type Metadata struct {
 }
 
 func (s *Service) Metadata() Metadata {
-	end := time.Now().UnixMilli()
+	end := time.Now().Truncate(time.Second).UnixMilli()
 	duration := s.conf.Duration
 	if duration <= 0 {
 		duration = 3600
@@ -71,8 +71,14 @@ func (s *Service) Metadata() Metadata {
 		m.Source = "Mock"
 		m.Empty = !exists
 		if exists {
-			m.Start = min - 1
-			m.End = max
+			m.Start = time.UnixMilli(min).Truncate(time.Second).UnixMilli()
+			if m.Start >= min {
+				m.Start -= 1000
+			}
+			m.End = time.UnixMilli(max).Truncate(time.Second).UnixMilli()
+			if m.End < max {
+				m.End += 1000
+			}
 		}
 	}
 	m.Rules = snapshot.Rules
@@ -117,6 +123,7 @@ type ValueCount struct {
 	Count int    `json:"count"`
 }
 type Result struct {
+	AlertPreview    AlertPreview            `json:"alert_preview"`
 	RuleDefinitions []Rule                  `json:"rule_definitions"`
 	Version         string                  `json:"version"`
 	Computed        int                     `json:"computed"`
@@ -211,6 +218,7 @@ func (s *Service) QueryContext(ctx context.Context, q Query) (Result, error) {
 	if err != nil {
 		return result, err
 	}
+	result.AlertPreview = s.alertPreview(events, q)
 	result.Computed = len(events)
 	q.Filters = mergeFilters(q.Filters)
 	rows := make([]Row, 0, len(events))

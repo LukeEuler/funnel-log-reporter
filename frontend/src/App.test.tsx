@@ -67,6 +67,8 @@ it("navigates full pages while preserving drafts and query inputs, with summary 
   const user = userEvent.setup();
   render(<App />);
   await screen.findByText("完整计算 70 条 · 筛选后 70 条");
+  expect(screen.getByLabelText("起始时间")).toHaveAttribute("step", "1");
+  expect(screen.getByLabelText("结束时间")).toHaveAttribute("step", "1");
   expect(screen.queryByText("查询条件")).toBeNull();
   expect(screen.queryByText("每 30 秒刷新")).toBeNull();
   expect(document.querySelector(".query-foot")).toBeNull();
