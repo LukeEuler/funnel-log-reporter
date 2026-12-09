@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -21,6 +22,7 @@ const rule = {
 };
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
@@ -81,6 +83,23 @@ it("navigates full pages while preserving drafts and query inputs, with summary 
   expect(screen.getByLabelText("搜索字段")).toBeVisible();
   expect(screen.getByLabelText("搜索字段")).toHaveValue("message");
   await user.type(screen.getByLabelText("搜索日志内容"), "RPC");
+  expect(screen.queryByRole("navigation", { name: "主导航" })).toBeNull();
+  const menu = screen.getByRole("button", { name: "打开导航" });
+  await user.click(menu);
+  expect(screen.getByRole("dialog", { name: "工作台导航" })).toBeVisible();
+  expect(document.getElementById("workspace")).toHaveAttribute("inert");
+  expect(document.body.style.overflow).toBe("hidden");
+  await user.keyboard("{Escape}");
+  expect(menu).toHaveFocus();
+  expect(document.body.style.overflow).toBe("");
+  await user.click(menu);
+  await user.click(screen.getByRole("button", { name: "关闭导航" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(menu);
+  await user.click(screen.getByRole("button", { name: "停靠导航" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.getElementById("workspace")).not.toHaveAttribute("inert");
+  expect(localStorage.getItem("funnel.navigation.pinned")).toBe("true");
   const nav = screen.getByRole("navigation", { name: "主导航" });
   await user.click(within(nav).getByRole("button", { name: "规则草稿" }));
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
@@ -95,10 +114,50 @@ it("navigates full pages while preserving drafts and query inputs, with summary 
   await user.click(within(nav).getByRole("button", { name: /规则与日志/ }));
   expect(screen.getByLabelText("搜索日志内容")).toHaveValue("RPC");
   expect(screen.getByLabelText("名称")).not.toBeVisible();
+  await user.click(screen.getByRole("button", { name: "取消停靠" }));
+  expect(screen.getByRole("dialog")).toBeVisible();
+  await user.click(within(nav).getByRole("button", { name: "版本历史" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "主导航" })).toBeNull();
+  expect(localStorage.getItem("funnel.navigation.pinned")).toBe("false");
   window.location.hash = "history";
   await waitFor(() =>
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "版本历史",
     ),
   );
+});
+
+it("restores docking preference and uses a modal drawer on narrow screens", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new Error("offline");
+    }),
+  );
+  localStorage.setItem("funnel.navigation.pinned", "true");
+  const user = userEvent.setup();
+  render(<App />);
+  expect(screen.getByRole("navigation", { name: "主导航" })).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  act(() => {
+    window.innerWidth = 390;
+    window.dispatchEvent(new Event("resize"));
+  });
+  expect(screen.queryByRole("navigation", { name: "主导航" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "打开导航" }));
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "取消停靠" })).toBeNull();
+  expect(screen.getByRole("button", { name: "关闭导航面板" })).toHaveFocus();
+  await user.tab({ shift: true });
+  expect(screen.getByRole("button", { name: /规则与日志/ })).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole("button", { name: "关闭导航面板" })).toHaveFocus();
+  act(() => {
+    window.innerWidth = 1024;
+    window.dispatchEvent(new Event("resize"));
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("navigation", { name: "主导航" })).toBeVisible();
+  expect(localStorage.getItem("funnel.navigation.pinned")).toBe("true");
 });

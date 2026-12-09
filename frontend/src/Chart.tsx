@@ -1,10 +1,13 @@
+import { labels } from "./lib";
 import type { Bucket } from "./types";
 
 export function Chart({
   buckets,
   onSelect,
+  stateLabels = labels,
 }: {
   buckets: Bucket[];
+  stateLabels?: typeof labels;
   onSelect: (start: number, end: number) => void;
 }) {
   const maximum = Math.max(
@@ -17,7 +20,7 @@ export function Chart({
       className="chart"
       viewBox="0 0 1000 160"
       role="img"
-      aria-label="日志按时间与规则状态分布"
+      aria-label="日志按时间与报警状态分布"
     >
       {[0, 1, 2].map((i) => (
         <g key={i}>
@@ -52,8 +55,9 @@ export function Chart({
           >
             <title>
               {new Date(b.start).toLocaleString()} —{" "}
-              {new Date(b.end).toLocaleTimeString()}：不匹配 {b.unmatched} ·
-              未达 {b.pending} · 达到 {b.hit}
+              {new Date(b.end).toLocaleTimeString()}：{stateLabels.unmatched}{" "}
+              {b.unmatched} ·{stateLabels.pending} {b.pending} ·{" "}
+              {stateLabels.hit} {b.hit}
             </title>
             {(["unmatched", "pending", "hit"] as const).map((state) => {
               const height = (b[state] / maximum) * 100;

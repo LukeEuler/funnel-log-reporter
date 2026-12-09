@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge, Button, JsonBlock } from "./components";
-import { dateLabel, display, field } from "./lib";
+import { dateLabel, display, field, labels } from "./lib";
 import type { Row, Rule } from "./types";
 
 function matchedRules(row: Row) {
@@ -146,7 +146,9 @@ function RuleMatches({ row, rules }: { row: Row; rules: Rule[] }) {
           </tbody>
         </table>
       ) : (
-        <p className="rule-match-empty">当前日志没有匹配规则记录。</p>
+        <p className="rule-match-empty">
+          当前日志未匹配任何规则，按默认逻辑报警。
+        </p>
       )}
       <p className="caption rule-match-note">
         仅展示引擎返回的匹配结果。未列出的规则可能未匹配、不在生效时间内，或被互斥规则跳过，当前结果无法区分原因。
@@ -315,6 +317,7 @@ function DocumentDetails({
 }
 
 export function LogTable({
+  stateLabels = labels,
   rows,
   columns,
   setColumns,
@@ -323,6 +326,7 @@ export function LogTable({
   keyword,
   onFilter,
 }: {
+  stateLabels?: typeof labels;
   rows: Row[];
   columns: string[];
   setColumns: (columns: string[]) => void;
@@ -481,11 +485,13 @@ export function LogTable({
                       <span className="mono">{dateLabel(row.time)}</span>
                     </td>
                     <td>
-                      <Badge state={row.state} />
+                      <Badge state={row.state}>{stateLabels[row.state]}</Badge>
                     </td>
                     <td>
                       <span className="rule-match-count">
-                        匹配 {matchedRules(row).length} 条
+                        {matchedRules(row).length
+                          ? `匹配 ${matchedRules(row).length} 条`
+                          : "未匹配规则"}
                       </span>
                       <div className="row-rules">
                         {matchedRules(row).map(([name, state]) => (

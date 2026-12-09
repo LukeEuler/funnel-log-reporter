@@ -9,7 +9,7 @@ import {
 import { cva } from "class-variance-authority";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { Check, Copy, X } from "lucide-react";
+import { Check, Copy, X, TriangleAlert, Minus } from "lucide-react";
 import type { Counts, LogState, Rule } from "./types";
 import { diffRules, display, fields, labels } from "./lib";
 
@@ -52,17 +52,27 @@ export function Badge({
 }) {
   return (
     <span className={`badge ${state}`}>
-      <span className="status-dot" />
+      {state === "pending" ? (
+        <Minus size={12} aria-hidden="true" />
+      ) : (
+        <TriangleAlert size={12} aria-hidden="true" />
+      )}
       {children ?? labels[state]}
     </span>
   );
 }
-export function CountsView({ counts }: { counts: Counts }) {
+export function CountsView({
+  counts,
+  stateLabels = labels,
+}: {
+  counts: Counts;
+  stateLabels?: typeof labels;
+}) {
   return (
     <div className="counts">
       {(["unmatched", "pending", "hit"] as const).map((s) => (
         <Badge key={s} state={s}>
-          {labels[s]} <b>{counts[s].toLocaleString()}</b>
+          {stateLabels[s]} <b>{counts[s].toLocaleString()}</b>
         </Badge>
       ))}
     </div>

@@ -1,8 +1,8 @@
 import type { Rule, LogState, Query, Metadata } from "./types";
 export const labels: Record<LogState, string> = {
-  unmatched: "不匹配",
-  pending: "未达阈值",
-  hit: "达到阈值",
+  unmatched: "报警 · 未匹配规则",
+  pending: "不报警 · 未达阈值",
+  hit: "报警 · 达到阈值",
 };
 export const fields = {
   id: "稳定 ID",
@@ -87,3 +87,9 @@ export function newRule(): Rule {
     times: 0,
   };
 }
+
+export const ruleStateLabels = {
+  unmatched: "未匹配所选规则",
+  pending: "所选规则未达阈值",
+  hit: "所选规则达到阈值",
+};

@@ -186,7 +186,9 @@ it("shows an empty match result without inventing unmatched or skipped statuses"
   render(<Example />);
   await user.click(screen.getByRole("button", { name: "展开日志详情 1" }));
   await user.click(screen.getByRole("tab", { name: /规则匹配/ }));
-  expect(screen.getByText("当前日志没有匹配规则记录。")).toBeInTheDocument();
+  expect(
+    screen.getByText("当前日志未匹配任何规则，按默认逻辑报警。"),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole("table", { name: "匹配规则列表" }),
   ).not.toBeInTheDocument();

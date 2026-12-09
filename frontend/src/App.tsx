@@ -12,6 +12,8 @@ import {
   ListFilter,
   Menu,
   Plus,
+  Pin,
+  PinOff,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -24,7 +26,13 @@ import { LogTable, documentFields } from "./LogTable";
 import { Chart } from "./Chart";
 import { Select, SelectOption } from "./Select";
 import { RuleEditor } from "./RuleEditor";
-import { dateLabel, defaultQuery, labels, localInput } from "./lib";
+import {
+  dateLabel,
+  defaultQuery,
+  labels,
+  localInput,
+  ruleStateLabels,
+} from "./lib";
 import type { Filter, Metadata, Query, Result } from "./types";
 
 type Page = "logs" | "draft" | "history";
@@ -57,13 +65,80 @@ export function App() {
   function navigate(next: Page) {
     setPage(next);
     window.location.hash = next;
-    setMobileMenu(false);
+    setNavOpen(false);
     window.scrollTo(0, 0);
   }
   const [sideTab, setSideTab] = useState<"rules" | "fields">("rules");
   const [contextCollapsed, setContextCollapsed] = useState(false);
-  const [collapsed, setCollapsed] = useState(false),
-    [mobileMenu, setMobileMenu] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [pinned, setPinned] = useState(() => {
+    try {
+      return localStorage.getItem("funnel.navigation.pinned") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [narrow, setNarrow] = useState(() => window.innerWidth <= 800);
+  const docked = pinned && !narrow;
+  const modalNav = navOpen && !docked;
+  const sidebarRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    let wasNarrow = window.innerWidth <= 800;
+    const resize = () => {
+      const next = window.innerWidth <= 800;
+      if (next !== wasNarrow) {
+        setNarrow(next);
+        setNavOpen(false);
+        wasNarrow = next;
+      }
+    };
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("funnel.navigation.pinned", String(pinned));
+    } catch {
+      /* Navigation remains usable when storage is unavailable. */
+    }
+  }, [pinned]);
+  useEffect(() => {
+    if (!modalNav) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusable = () =>
+      Array.from(
+        sidebarRef.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), a[href], [tabindex="0"]',
+        ) ?? [],
+      );
+    focusable()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setNavOpen(false);
+      }
+      if (event.key === "Tab") {
+        const items = focusable(),
+          first = items[0],
+          last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKey);
+      menuRef.current?.focus();
+    };
+  }, [modalNav]);
   const [preset, setPreset] = useState("default"),
     [auto, setAuto] = useState(false),
     [fieldSearch, setFieldSearch] = useState("");
@@ -210,23 +285,33 @@ export function App() {
     1,
     Math.ceil((result?.total ?? 0) / (result?.page_size ?? 25)),
   );
+  const stateLabels = query?.rule ? ruleStateLabels : labels;
+  const resultLabels = submitted?.rule ? ruleStateLabels : labels;
   const activeRules = result?.rule_definitions ?? meta?.rules ?? [];
   return (
     <div
       className={cn(
         "app-shell",
-        collapsed && "sidebar-collapsed",
-        mobileMenu && "mobile-menu-open",
+        docked && "nav-docked",
+        modalNav && "nav-open",
       )}
     >
-      {mobileMenu && (
+      {modalNav && (
         <button
           className="nav-scrim"
           aria-label="关闭导航"
-          onClick={() => setMobileMenu(false)}
+          onClick={() => setNavOpen(false)}
         />
       )}
-      <aside className="app-sidebar">
+      <aside
+        className="app-sidebar"
+        id="app-navigation"
+        ref={sidebarRef}
+        hidden={!docked && !navOpen}
+        role={modalNav ? "dialog" : undefined}
+        aria-modal={modalNav ? true : undefined}
+        aria-label="工作台导航"
+      >
         <div className="brand">
           <div className="brand-icon">
             <ListFilter size={21} strokeWidth={2} />
@@ -235,15 +320,16 @@ export function App() {
             <strong>Funnel</strong>
             <small>规则与告警工作台</small>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="sidebar-toggle"
-            aria-label={collapsed ? "展开导航" : "收起导航"}
-            onClick={() => setCollapsed(!collapsed)}
-          >
-            {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-          </Button>
+          {!docked && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="关闭导航面板"
+              onClick={() => setNavOpen(false)}
+            >
+              <X size={17} />
+            </Button>
+          )}
         </div>
         <nav className="app-nav" aria-label="主导航">
           <div className="nav-label">WORKSPACE</div>
@@ -277,6 +363,20 @@ export function App() {
           </Button>
         </nav>
         <div className="sidebar-bottom">
+          {!narrow && (
+            <Button
+              className="dock-toggle"
+              variant="ghost"
+              aria-pressed={pinned}
+              onClick={() => {
+                setPinned(!pinned);
+                setNavOpen(true);
+              }}
+            >
+              {pinned ? <PinOff size={16} /> : <Pin size={16} />}
+              {pinned ? "取消停靠" : "停靠导航"}
+            </Button>
+          )}
           <div className="source-card">
             <Database size={16} />
             <div>
@@ -294,17 +394,30 @@ export function App() {
         </div>
       </aside>
       <div className="app-content">
-        <header className="topbar">
+        <header className="topbar" inert={modalNav}>
           <div className="breadcrumbs">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="mobile-nav-toggle"
-              aria-label="打开导航"
-              onClick={() => setMobileMenu(!mobileMenu)}
+            <button
+              type="button"
+              className="button button-ghost button-icon nav-toggle"
+              ref={menuRef}
+              aria-label={
+                docked
+                  ? "取消停靠并收起导航"
+                  : navOpen
+                    ? "收起导航"
+                    : "打开导航"
+              }
+              aria-controls="app-navigation"
+              aria-expanded={docked || navOpen}
+              onClick={() => {
+                if (docked) {
+                  setPinned(false);
+                  setNavOpen(false);
+                } else setNavOpen(!navOpen);
+              }}
             >
               <Menu size={19} />
-            </Button>
+            </button>
             <span>工作台</span>
             <ChevronRight size={12} />
             <h1 className="topbar-title">{pageTitles[page]}</h1>
@@ -321,7 +434,7 @@ export function App() {
             </span>
           </div>
         </header>
-        <main id="workspace">
+        <main id="workspace" inert={modalNav}>
           <div className="logs-page" hidden={page !== "logs"}>
             <section className="panel query-panel">
               <div className="panel-heading">
@@ -432,7 +545,7 @@ export function App() {
                       }
                     >
                       <SelectOption value="">全部状态</SelectOption>
-                      {Object.entries(labels).map(([value, label]) => (
+                      {Object.entries(stateLabels).map(([value, label]) => (
                         <SelectOption key={value} value={value}>
                           {label}
                         </SelectOption>
@@ -599,10 +712,10 @@ export function App() {
                           {result?.rules[r.id] && (
                             <div className="rule-card-counts">
                               <span className="pending">
-                                未达 <b>{result.rules[r.id].pending}</b>
+                                未达阈值 <b>{result.rules[r.id].pending}</b>
                               </span>
                               <span className="hit">
-                                达到 <b>{result.rules[r.id].hit}</b>
+                                达到阈值 <b>{result.rules[r.id].hit}</b>
                               </span>
                             </div>
                           )}
@@ -745,7 +858,7 @@ export function App() {
                     {(["hit", "pending", "unmatched"] as const).map((state) => (
                       <span key={state}>
                         <i className={`status-dot ${state}`} />
-                        {labels[state]}{" "}
+                        {resultLabels[state]}{" "}
                         <strong>
                           {result?.counts[state].toLocaleString() ?? "—"}
                         </strong>
@@ -753,6 +866,7 @@ export function App() {
                     ))}
                   </div>
                   <Chart
+                    stateLabels={resultLabels}
                     buckets={result?.buckets ?? []}
                     onSelect={(start, end) => {
                       setPreset("custom");
@@ -788,8 +902,14 @@ export function App() {
                         : ""}
                     </span>
                   </div>
-                  {result && <CountsView counts={result.counts} />}
+                  {result && (
+                    <CountsView
+                      counts={result.counts}
+                      stateLabels={resultLabels}
+                    />
+                  )}
                   <LogTable
+                    stateLabels={resultLabels}
                     rows={result?.rows ?? []}
                     columns={columns}
                     setColumns={setColumns}
@@ -854,7 +974,7 @@ export function App() {
                 </section>
                 <p className="method-note">
                   <ShieldCheck size={13} />
-                  先对完整查询范围计算，再筛选展示。颜色用于规则效果验证，不代表实际通知结果。
+                  先对完整查询范围计算，再筛选展示。紫色和红色均表示报警，分别代表未匹配规则和达到阈值，不表示严重程度；灰色表示未达阈值、不报警。报警状态为计算结果，不代表通知已发送。选中单条规则时仅展示相对该规则的状态，不代表最终报警结果。
                 </p>
               </div>
             </div>
@@ -884,7 +1004,7 @@ export function App() {
             />
           )}
         </main>
-        <footer className="app-footer">
+        <footer className="app-footer" inert={modalNav}>
           <span>
             FUNNEL <span className="muted">/ 规则与告警</span>
           </span>
