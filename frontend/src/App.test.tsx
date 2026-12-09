@@ -67,6 +67,9 @@ it("navigates full pages while preserving drafts and query inputs, with summary 
   const user = userEvent.setup();
   render(<App />);
   await screen.findByText("完整计算 70 条 · 筛选后 70 条");
+  expect(screen.queryByText("查询条件")).toBeNull();
+  expect(screen.queryByText("每 30 秒刷新")).toBeNull();
+  expect(document.querySelector(".query-foot")).toBeNull();
   expect(document.querySelector(".stats-grid")).toBeNull();
   expect(document.querySelector(".page-heading")).toBeNull();
   expect(
@@ -138,6 +141,7 @@ it("restores docking preference and uses a modal drawer on narrow screens", asyn
   localStorage.setItem("funnel.navigation.pinned", "true");
   const user = userEvent.setup();
   render(<App />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("offline");
   expect(screen.getByRole("navigation", { name: "主导航" })).toBeVisible();
   expect(screen.queryByRole("dialog")).toBeNull();
   act(() => {
@@ -160,4 +164,69 @@ it("restores docking preference and uses a modal drawer on narrow screens", asyn
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("navigation", { name: "主导航" })).toBeVisible();
   expect(localStorage.getItem("funnel.navigation.pinned")).toBe("true");
+});
+
+it("restores columns in URL order and queries the restored filters on mount", async () => {
+  const params = new URLSearchParams({
+    from: new Date(1000).toISOString(),
+    to: new Date(5000).toISOString(),
+    q: "RPC",
+    size: "50",
+  });
+  params.append("columns", "message");
+  params.append("columns", "request.id");
+  window.history.replaceState(null, "", `/?${params}#logs`);
+  const fetch = vi.fn(
+    async (path: string, options?: RequestInit) =>
+      new Response(
+        JSON.stringify(
+          path.endsWith("/meta")
+            ? {
+                version: "v1",
+                source: "Mock",
+                time_field: "@timestamp",
+                columns: [],
+                rules: [rule],
+                start: 1000,
+                end: 5000,
+              }
+            : {
+                version: "v1",
+                rule_definitions: [rule],
+                computed: 0,
+                total: 0,
+                page: 1,
+                page_size: 50,
+                rows: [],
+                counts: { hit: 0, pending: 0, unmatched: 0 },
+                buckets: [],
+                fields: {},
+                rules: {},
+                request: options?.body,
+              },
+        ),
+      ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toMatchObject({
+    keyword: "RPC",
+    start: 1000,
+    end: 5000,
+    page_size: 50,
+  });
+  expect(screen.getByLabelText("搜索日志内容")).toHaveValue("RPC");
+  expect(
+    screen
+      .getAllByRole("columnheader")
+      .map(
+        (node) => node.querySelector("code")?.textContent ?? node.textContent,
+      ),
+  ).toEqual(["时间", "状态", "规则", "message", "request.id"]);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "左移列 request.id" }));
+  expect(new URLSearchParams(window.location.search).getAll("columns")).toEqual(
+    ["request.id", "message"],
+  );
 });

@@ -164,7 +164,7 @@ func validateQueryRules(q Query, rules []model.EventRule) error {
 		}
 	}
 	for _, f := range q.Filters {
-		if f.Field == "" || len(f.Field) > 200 || len(f.Values) == 0 || len(f.Values) > 50 || (f.Op != "eq" && f.Op != "ne" && f.Op != opContains) {
+		if f.Field == "" || len(f.Field) > 200 || len(f.Values) == 0 || len(f.Values) > 50 || (f.Op != "eq" && f.Op != "ne" && f.Op != opContains && f.Op != "exists") {
 			return errors.New("字段筛选参数无效")
 		}
 	}
@@ -298,6 +298,12 @@ func matches(row Row, q Query) bool {
 	}
 	for _, f := range q.Filters {
 		value := gjson.GetBytes(row.Data, f.Field)
+		if f.Op == "exists" {
+			if !value.Exists() {
+				return false
+			}
+			continue
+		}
 		found := false
 		for _, want := range f.Values {
 			if (f.Op == opContains && value.Exists() && strings.Contains(value.String(), want)) || (f.Op != opContains && value.Exists() && value.String() == want) {

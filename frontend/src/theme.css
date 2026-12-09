@@ -407,11 +407,8 @@ main {
   padding: 16px 18px;
 }
 .query-panel {
-  padding: 0 18px;
-  margin-bottom: 20px;
-}
-.query-panel > .panel-heading {
-  padding: 15px 0;
+  padding: 12px 14px;
+  margin-bottom: 14px;
 }
 .check-label {
   display: flex;
@@ -480,20 +477,9 @@ main {
 .filter-row select {
   padding: 7px;
 }
-.query-foot {
-  border-top: 1px solid var(--ink-150);
-  margin-top: 14px;
-  padding: 10px 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-.query-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  color: var(--ink-500);
+.query-error {
+  margin: 10px 0 0;
+  font-size: 11px;
 }
 .text-danger {
   color: var(--danger-700);
@@ -1502,10 +1488,6 @@ mark {
   .context-foot {
     display: none;
   }
-  .query-foot {
-    flex-direction: column;
-    gap: 3px;
-  }
   .search-row {
     flex-wrap: wrap;
   }
@@ -1529,13 +1511,10 @@ mark {
     padding: 5px;
   }
   .query-panel {
-    padding: 0 12px;
+    padding: 10px 12px;
   }
   .panel-heading {
     padding: 14px;
-  }
-  .auto-refresh {
-    font-size: 10px;
   }
   .chart-panel .panel-heading {
     gap: 8px;
@@ -2026,7 +2005,7 @@ mark {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 10px 16px;
+  padding: 6px 12px;
   font-size: 11px;
   list-style: none;
 }
@@ -2055,29 +2034,30 @@ mark {
 }
 .column-options-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   max-height: 220px;
   overflow: auto;
-  gap: 8px 14px;
-  padding: 12px 0;
+  gap: 6px 10px;
+  padding: 8px 0;
 }
 .column-options-list code {
   overflow-wrap: anywhere;
 }
 .column-heading {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 3px;
 }
 .column-actions {
-  display: flex;
-  gap: 2px;
+  display: inline-flex;
+  gap: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .column-actions .button {
-  width: 22px;
-  height: 22px;
-  padding: 3px;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
 }
 .column-heading code {
   color: var(--ink-600);
@@ -2145,13 +2125,13 @@ mark {
   table-layout: fixed;
 }
 .document-fields th:nth-child(1) {
-  width: 22%;
+  width: 112px;
 }
 .document-fields th:nth-child(2) {
-  width: auto;
+  width: 22%;
 }
 .document-fields th:nth-child(3) {
-  width: 150px;
+  width: auto;
 }
 .document-fields th[scope="row"] {
   color: var(--ink-600);
@@ -2178,8 +2158,8 @@ mark {
 }
 .field-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
+  flex-wrap: nowrap;
+  gap: 0;
 }
 @media (max-width: 800px) {
   .workspace-grid.context-collapsed {
@@ -2380,5 +2360,86 @@ mark {
   }
   .breadcrumbs {
     gap: 8px;
+  }
+}
+
+.log-table > table > thead > tr > th {
+  padding: 6px 10px;
+}
+.log-table > table > tbody > .log-row > td {
+  padding: 7px 10px;
+}
+.column-actions svg {
+  margin-left: 0;
+}
+.log-table th:hover .column-actions,
+.column-heading:focus-within .column-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .column-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.document-fields .field-actions .button {
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+}
+.document-fields .field-actions .button[aria-pressed="true"] {
+  color: var(--brand-700);
+  background: var(--brand-50);
+}
+.document-fields .field-actions svg {
+  margin-left: 0;
+}
+.document-fields > tbody > tr > td:first-child {
+  padding: 7px 8px;
+}
+
+.field-actions {
+  opacity: 0;
+  pointer-events: none;
+}
+.document-fields > tbody > tr:hover .field-actions,
+.document-fields > tbody > tr:focus-within .field-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .field-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.value-actions {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.value-actions .button {
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+}
+.value-actions svg {
+  margin-left: 0;
+}
+.log-value-cell:hover .value-actions,
+.log-value-cell:focus-within .value-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .value-actions {
+    opacity: 1;
+    pointer-events: auto;
   }
 }

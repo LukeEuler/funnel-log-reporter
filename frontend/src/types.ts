@@ -26,7 +26,7 @@ export interface Metadata {
 }
 export interface Filter {
   field: string;
-  op: "eq" | "ne" | "contains";
+  op: "eq" | "ne" | "contains" | "exists";
   values: string[];
 }
 export interface Query {

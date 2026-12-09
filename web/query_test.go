@@ -275,3 +275,21 @@ func TestQueryCanceled(t *testing.T) {
 		t.Fatalf("expected canceled query, got %v", err)
 	}
 }
+
+func TestFieldExistenceDisplayFilter(t *testing.T) {
+	for _, tc := range []struct {
+		data string
+		want bool
+	}{
+		{`{"request":{"id":42}}`, true},
+		{`{"request":{"id":0}}`, true},
+		{`{"request":{"id":""}}`, true},
+		{`{"request":{}}`, false},
+		{`{}`, false},
+	} {
+		q := Query{Filters: []Filter{{Field: "request.id", Op: "exists", Values: []string{""}}}}
+		if got := matches(Row{Data: []byte(tc.data)}, q); got != tc.want {
+			t.Errorf("data %s: got %v want %v", tc.data, got, tc.want)
+		}
+	}
+}

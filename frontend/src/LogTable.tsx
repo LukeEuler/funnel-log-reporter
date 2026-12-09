@@ -6,13 +6,14 @@ import {
   ChevronDown,
   ChevronRight,
   Columns3,
-  Minus,
-  Plus,
+  ListChecks,
+  ZoomIn,
+  ZoomOut,
   X,
 } from "lucide-react";
 import { Badge, Button, JsonBlock } from "./components";
 import { dateLabel, display, field, labels } from "./lib";
-import type { Row, Rule } from "./types";
+import type { Filter, Row, Rule } from "./types";
 
 function matchedRules(row: Row) {
   return Object.entries(row.rules)
@@ -177,6 +178,43 @@ export function documentFields(data: Record<string, unknown>): string[] {
   return [...names].sort();
 }
 
+function ValueFilterActions({
+  name,
+  value,
+  filter,
+}: {
+  name: string;
+  value: unknown;
+  filter: (name: string, value: string, op?: Filter["op"]) => void;
+}) {
+  const disabled =
+    value === null || value === undefined || typeof value === "object";
+  return (
+    <>
+      <Button
+        size="icon"
+        variant="ghost"
+        title="筛选此值"
+        aria-label={`筛选字段 ${name}`}
+        disabled={disabled}
+        onClick={() => filter(name, String(value), "eq")}
+      >
+        <ZoomIn size={13} />
+      </Button>
+      <Button
+        size="icon"
+        variant="ghost"
+        title="排除此值"
+        aria-label={`排除字段值 ${name}`}
+        disabled={disabled}
+        onClick={() => filter(name, String(value), "ne")}
+      >
+        <ZoomOut size={13} />
+      </Button>
+    </>
+  );
+}
+
 function DocumentDetails({
   row,
   rules,
@@ -188,7 +226,7 @@ function DocumentDetails({
   rules: Rule[];
   columns: string[];
   toggleColumn: (name: string) => void;
-  filter: (name: string, value: string) => void;
+  filter: (name: string, value: string, op?: Filter["op"]) => void;
 }) {
   const [view, setView] = useState<"table" | "json" | "rules">("table"),
     [search, setSearch] = useState("");
@@ -249,9 +287,11 @@ function DocumentDetails({
               <caption className="sr-only">日志字段和值</caption>
               <thead>
                 <tr>
+                  <th>
+                    <span className="sr-only">操作</span>
+                  </th>
                   <th>字段</th>
                   <th>值</th>
-                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -266,43 +306,39 @@ function DocumentDetails({
                       selected = columns.includes(name);
                     return (
                       <tr key={name}>
+                        <td>
+                          <div className="field-actions">
+                            <ValueFilterActions
+                              name={name}
+                              value={value}
+                              filter={filter}
+                            />
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              title={selected ? "移除展示列" : "添加展示列"}
+                              aria-label={`${selected ? "移除展示列" : "添加展示列"} ${name}`}
+                              aria-pressed={selected}
+                              onClick={() => toggleColumn(name)}
+                            >
+                              <Columns3 size={13} />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              title="筛选字段存在"
+                              aria-label={`筛选字段存在 ${name}`}
+                              onClick={() => filter(name, "", "exists")}
+                            >
+                              <ListChecks size={13} />
+                            </Button>
+                          </div>
+                        </td>
                         <th scope="row">
                           <code>{name}</code>
                         </th>
                         <td>
                           <pre>{display(value)}</pre>
-                        </td>
-                        <td>
-                          <div className="field-actions">
-                            <Button
-                              size="small"
-                              variant={selected ? "ghost" : "default"}
-                              aria-label={`${selected ? "移除展示列" : "添加展示列"} ${name}`}
-                              onClick={() => toggleColumn(name)}
-                            >
-                              {selected ? (
-                                <Minus size={12} />
-                              ) : (
-                                <Plus size={12} />
-                              )}{" "}
-                              {selected ? "移除列" : "添加列"}
-                            </Button>
-                            {(value === null || typeof value !== "object") && (
-                              <Button
-                                size="small"
-                                variant="ghost"
-                                aria-label={`筛选字段 ${name}`}
-                                onClick={() =>
-                                  filter(
-                                    name,
-                                    value === null ? "" : String(value),
-                                  )
-                                }
-                              >
-                                筛选
-                              </Button>
-                            )}
-                          </div>
                         </td>
                       </tr>
                     );
@@ -333,7 +369,7 @@ export function LogTable({
   availableFields: string[];
   rules: Rule[];
   keyword: string;
-  onFilter: (name: string, value: string) => void;
+  onFilter: (name: string, value: string, op?: Filter["op"]) => void;
 }) {
   const [expanded, setExpanded] = useState<number[]>([]),
     [search, setSearch] = useState("");
@@ -510,23 +546,33 @@ export function LogTable({
                       </div>
                     </td>
                     {columns.map((name) => {
-                      const text = display(field(row.data, name)),
+                      const value = field(row.data, name),
+                        text = display(value),
                         match = keyword
                           ? text.toLowerCase().indexOf(keyword.toLowerCase())
                           : -1;
                       return (
-                        <td key={name} title={text}>
-                          {match < 0 ? (
-                            text
-                          ) : (
-                            <>
-                              {text.slice(0, match)}
-                              <mark>
-                                {text.slice(match, match + keyword.length)}
-                              </mark>
-                              {text.slice(match + keyword.length)}
-                            </>
-                          )}
+                        <td key={name} className="log-value-cell">
+                          <span className="log-value" title={text}>
+                            {match < 0 ? (
+                              text
+                            ) : (
+                              <>
+                                {text.slice(0, match)}
+                                <mark>
+                                  {text.slice(match, match + keyword.length)}
+                                </mark>
+                                {text.slice(match + keyword.length)}
+                              </>
+                            )}
+                          </span>
+                          <span className="value-actions">
+                            <ValueFilterActions
+                              name={name}
+                              value={value}
+                              filter={onFilter}
+                            />
+                          </span>
                         </td>
                       );
                     })}

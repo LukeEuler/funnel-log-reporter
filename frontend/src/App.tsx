@@ -17,22 +17,16 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { ApiError, request } from "./api";
 import { Button, CountsView, Empty, cn } from "./components";
 import { LogTable, documentFields } from "./LogTable";
 import { Chart } from "./Chart";
+import { urlColumns, urlQuery, viewSearch } from "./viewUrl";
 import { Select, SelectOption } from "./Select";
 import { RuleEditor } from "./RuleEditor";
-import {
-  dateLabel,
-  defaultQuery,
-  labels,
-  localInput,
-  ruleStateLabels,
-} from "./lib";
+import { dateLabel, labels, localInput, ruleStateLabels } from "./lib";
 import type { Filter, Metadata, Query, Result } from "./types";
 
 type Page = "logs" | "draft" | "history";
@@ -50,7 +44,9 @@ export function App() {
     [query, setQuery] = useState<Query | null>(null);
   const [result, setResult] = useState<Result | null>(null),
     [submitted, setSubmitted] = useState<Query | null>(null);
-  const [columns, setColumns] = useState<string[]>([]),
+  const [columns, setColumns] = useState<string[]>(() =>
+      urlColumns(window.location.search),
+    ),
     [fieldNames, setFieldNames] = useState<string[]>([]);
   const [loading, setLoading] = useState(false),
     [notice, setNotice] = useState("正在连接数据源…"),
@@ -139,19 +135,19 @@ export function App() {
       menuRef.current?.focus();
     };
   }, [modalNav]);
-  const [preset, setPreset] = useState("default"),
-    [auto, setAuto] = useState(false),
+  const [preset, setPreset] = useState(() =>
+      new URLSearchParams(window.location.search).has("from")
+        ? "custom"
+        : "default",
+    ),
     [fieldSearch, setFieldSearch] = useState("");
   const [filterField, setFilterField] = useState(""),
     [filterOp, setFilterOp] = useState<Filter["op"]>("eq"),
     [filterValue, setFilterValue] = useState("");
   const sequence = useRef(0),
-    pending = useRef<AbortController | null>(null),
-    loadingRef = useRef(false);
+    pending = useRef<AbortController | null>(null);
   const queryRef = useRef(query);
   queryRef.current = query;
-  const editorRef = useRef(page !== "logs");
-  editorRef.current = page !== "logs" || editorBusy;
   async function load(q: Query, metadata = meta) {
     if (!metadata) return;
     if (
@@ -169,7 +165,6 @@ export function App() {
     pending.current = controller;
     setQuery(q);
     setLoading(true);
-    loadingRef.current = true;
     setError(false);
     setNotice("正在查询并计算规则…");
     try {
@@ -214,7 +209,6 @@ export function App() {
     } finally {
       if (seq === sequence.current) {
         setLoading(false);
-        loadingRef.current = false;
       }
     }
   }
@@ -224,7 +218,7 @@ export function App() {
       .then(async (value) => {
         if (!live) return;
         setMeta(value);
-        const q = defaultQuery(value);
+        const q = urlQuery(window.location.search, value);
         setQuery(q);
         setFieldNames(value.columns ?? []);
         await load(q, value);
@@ -242,18 +236,10 @@ export function App() {
     };
   }, []);
   useEffect(() => {
-    if (!auto || !meta) return;
-    const timer = window.setInterval(() => {
-      if (loadingRef.current || editorRef.current || !queryRef.current) return;
-      let q = { ...queryRef.current, page: 1 };
-      if (meta.source === "ES" && preset !== "custom") {
-        const end = Date.now();
-        q = { ...q, start: end - (q.end - q.start), end };
-      }
-      void load(q, meta);
-    }, 30000);
-    return () => window.clearInterval(timer);
-  }, [auto, meta, preset]);
+    const search = viewSearch(window.location.search, columns, query);
+    const next = `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`;
+    window.history.replaceState(window.history.state, "", next);
+  }, [columns, query]);
   function update(patch: Partial<Query>, submit = false) {
     if (!query) return;
     const next = { ...query, ...patch, page: 1 };
@@ -437,20 +423,6 @@ export function App() {
         <main id="workspace" inert={modalNav}>
           <div className="logs-page" hidden={page !== "logs"}>
             <section className="panel query-panel">
-              <div className="panel-heading">
-                <h2>
-                  <SlidersHorizontal size={16} />
-                  查询条件
-                </h2>
-                <label className="check-label auto-refresh">
-                  <input
-                    type="checkbox"
-                    checked={auto}
-                    onChange={(e) => setAuto(e.target.checked)}
-                  />
-                  每 30 秒刷新
-                </label>
-              </div>
               {query && (
                 <form
                   onSubmit={(e) => {
@@ -579,26 +551,23 @@ export function App() {
                         )
                       }
                     >
-                      {f.field} {{ eq: "=", ne: "≠", contains: "包含" }[f.op]}{" "}
-                      {f.values.join(" 或 ")}
+                      {f.field}{" "}
+                      {
+                        { eq: "=", ne: "≠", contains: "包含", exists: "存在" }[
+                          f.op
+                        ]
+                      }{" "}
+                      {f.op !== "exists" && f.values.join(" 或 ")}
                       <X size={12} />
                     </button>
                   ))}
                 </div>
               )}
-              <div className="query-foot">
-                <span className="caption">
-                  {Intl.DateTimeFormat().resolvedOptions().timeZone} ·
-                  时间范围左开右闭
-                </span>
-                <span
-                  className={cn("query-status", error && "text-danger")}
-                  role="status"
-                >
-                  {loading && <span className="loading-dot" />}
+              {error && (
+                <p className="query-error text-danger" role="alert">
                   {notice}
-                </span>
-              </div>
+                </p>
+              )}
             </section>
             <div
               className={cn(
@@ -916,7 +885,9 @@ export function App() {
                     availableFields={fieldNames}
                     rules={activeRules}
                     keyword={submitted?.keyword ?? ""}
-                    onFilter={(name, value) => addFilter(name, "eq", value)}
+                    onFilter={(name, value, op = "eq") =>
+                      addFilter(name, op, value)
+                    }
                   />
                   {!result?.rows.length && !loading && (
                     <Empty

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LogTable, documentFields } from "./LogTable";
@@ -283,4 +283,73 @@ it("handles unavailable definitions and shows configured window and second-based
   );
   expect(screen.getByText(/无法展示配置详情/)).toBeInTheDocument();
   expect(screen.queryByText("missing")).not.toBeInTheDocument();
+});
+
+it("places four icon actions before each field and passes filter operations", async () => {
+  const user = userEvent.setup();
+  const onFilter = vi.fn();
+  render(
+    <LogTable
+      rows={rows}
+      columns={[]}
+      setColumns={() => {}}
+      availableFields={[]}
+      rules={[]}
+      keyword=""
+      onFilter={onFilter}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "展开日志详情 1" }));
+  const fieldRow = screen
+    .getByRole("rowheader", { name: "request.id" })
+    .closest("tr")!;
+  expect(fieldRow.children[0].querySelectorAll("button")).toHaveLength(4);
+  expect(fieldRow.children[1]).toHaveTextContent("request.id");
+  await user.click(
+    within(fieldRow).getByRole("button", { name: "筛选字段 request.id" }),
+  );
+  expect(onFilter).toHaveBeenLastCalledWith("request.id", "42", "eq");
+  await user.click(
+    within(fieldRow).getByRole("button", { name: "排除字段值 request.id" }),
+  );
+  expect(onFilter).toHaveBeenLastCalledWith("request.id", "42", "ne");
+  await user.click(
+    within(fieldRow).getByRole("button", { name: "筛选字段存在 request.id" }),
+  );
+  expect(onFilter).toHaveBeenLastCalledWith("request.id", "", "exists");
+  expect(screen.getByRole("button", { name: "筛选字段 tags" })).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "筛选字段存在 tags" }),
+  ).toBeEnabled();
+});
+
+it("filters and excludes ordinary table values without opening details", async () => {
+  const user = userEvent.setup();
+  const onFilter = vi.fn();
+  render(
+    <LogTable
+      rows={rows}
+      columns={["message", "request.id"]}
+      setColumns={() => {}}
+      availableFields={[]}
+      rules={[]}
+      keyword="RPC"
+      onFilter={onFilter}
+    />,
+  );
+  const dataRows = within(screen.getByRole("table", { name: "日志记录表" }))
+    .getAllByRole("row")
+    .slice(1);
+  const first = within(dataRows[0]);
+  const include = first.getByRole("button", { name: "筛选字段 message" });
+  await user.hover(include.closest("td")!);
+  await user.click(include);
+  expect(onFilter).toHaveBeenLastCalledWith("message", "RPC timeout", "eq");
+  await user.click(first.getByRole("button", { name: "排除字段值 message" }));
+  expect(onFilter).toHaveBeenLastCalledWith("message", "RPC timeout", "ne");
+  expect(first.getByText("RPC").tagName).toBe("MARK");
+  expect(
+    within(dataRows[1]).getByRole("button", { name: "筛选字段 request.id" }),
+  ).toBeDisabled();
+  expect(screen.queryByRole("region", { name: "日志详情" })).toBeNull();
 });
