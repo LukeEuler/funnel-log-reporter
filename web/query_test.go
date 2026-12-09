@@ -191,7 +191,7 @@ func TestMetadataAndHTTP(t *testing.T) {
 }
 func TestQueryValidation(t *testing.T) {
 	s := testService(t)
-	for _, change := range []func(*Query){func(q *Query) { q.End = q.Start }, func(q *Query) { q.End = q.Start + maxRange + 1 }, func(q *Query) { q.Page = 0 }, func(q *Query) { q.PageSize = 201 }, func(q *Query) { q.Rule = "missing" }, func(q *Query) { q.State = "invalid" }, func(q *Query) { q.Filters = []Filter{{Field: "level", Op: "bad", Values: []string{"error"}}} }} {
+	for _, change := range []func(*Query){func(q *Query) { q.End = q.Start }, func(q *Query) { q.End = q.Start + maxRange + 1 }, func(q *Query) { q.Page = 0 }, func(q *Query) { q.PageSize = 501 }, func(q *Query) { q.Rule = "missing" }, func(q *Query) { q.State = "invalid" }, func(q *Query) { q.Filters = []Filter{{Field: "level", Op: "bad", Values: []string{"error"}}} }} {
 		q := defaultQuery(s)
 		change(&q)
 		_, err := s.Query(q)

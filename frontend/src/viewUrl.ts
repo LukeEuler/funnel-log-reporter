@@ -30,7 +30,7 @@ export function urlQuery(search: string, meta: Metadata): Query {
   const page = Number(params.get("page"));
   if (Number.isInteger(page) && page >= 1 && page <= 10000) query.page = page;
   const size = Number(params.get("size"));
-  if ([25, 50, 100, 200].includes(size)) query.page_size = size;
+  if ([100, 200, 300, 400, 500].includes(size)) query.page_size = size;
   for (const raw of params.getAll("filter").slice(0, 20)) {
     try {
       const value: unknown = JSON.parse(raw);
@@ -78,7 +78,7 @@ export function viewSearch(
       rule: query.rule,
       state: query.state,
       page: query.page === 1 ? "" : String(query.page),
-      size: query.page_size === 25 ? "" : String(query.page_size),
+      size: query.page_size === 100 ? "" : String(query.page_size),
     })) {
       if (value) params.set(key, value);
       else params.delete(key);

@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { ApiError, request } from "./api";
-import { Button, CountsView, Empty, cn } from "./components";
+import { Badge, Button, CountsView, Empty, cn } from "./components";
 import { LogTable, documentFields } from "./LogTable";
 import { Chart } from "./Chart";
 import { AlertPreview } from "./AlertPreview";
@@ -279,7 +279,7 @@ export function App() {
   }
   const pages = Math.max(
     1,
-    Math.ceil((result?.total ?? 0) / (result?.page_size ?? 25)),
+    Math.ceil((result?.total ?? 0) / (result?.page_size ?? 100)),
   );
   const stateLabels = query?.rule ? ruleStateLabels : labels;
   const resultLabels = submitted?.rule ? ruleStateLabels : labels;
@@ -690,12 +690,12 @@ export function App() {
                           )}
                           {result?.rules[r.id] && (
                             <div className="rule-card-counts">
-                              <span className="pending">
+                              <Badge state="pending">
                                 未达阈值 <b>{result.rules[r.id].pending}</b>
-                              </span>
-                              <span className="hit">
+                              </Badge>
+                              <Badge state="hit">
                                 达到阈值 <b>{result.rules[r.id].hit}</b>
-                              </span>
+                              </Badge>
                             </div>
                           )}
                         </button>
@@ -835,7 +835,7 @@ export function App() {
                     </span>
                     <span className="summary-divider" />
                     {(["hit", "pending", "unmatched"] as const).map((state) => (
-                      <span key={state}>
+                      <span key={state} className={`badge ${state}`}>
                         <i className={`status-dot ${state}`} />
                         {resultLabels[state]}{" "}
                         <strong>
@@ -918,12 +918,12 @@ export function App() {
                       每页
                       <Select
                         aria-label="每页条数"
-                        value={query?.page_size ?? 25}
+                        value={query?.page_size ?? 100}
                         onValueChange={(value) =>
                           update({ page_size: Number(value) }, true)
                         }
                       >
-                        {[25, 50, 100, 200].map((n) => (
+                        {[100, 200, 300, 400, 500].map((n) => (
                           <SelectOption key={n} value={n}>
                             {n}
                           </SelectOption>

@@ -615,7 +615,7 @@ main {
   color: var(--status-pending-text);
 }
 .hit {
-  color: var(--danger-600);
+  color: var(--status-hit-text);
 }
 .unmatched {
   color: var(--status-unmatched-text);
@@ -750,13 +750,13 @@ td {
   margin-right: 5px;
 }
 .log-row.unmatched td:first-child {
-  border-left-color: var(--status-unmatched-text);
+  border-left-color: var(--status-unmatched-fill);
 }
 .log-row.pending td:first-child {
-  border-left-color: var(--status-pending-text);
+  border-left-color: var(--status-pending-fill);
 }
 .log-row.hit td:first-child {
-  border-left-color: var(--status-hit-text);
+  border-left-color: var(--status-hit-fill);
 }
 .log-row td {
   color: var(--ink-600);
@@ -2507,4 +2507,24 @@ mark {
   color: var(--ink-500);
   font-size: 11px;
   margin: 12px 0;
+}
+
+.status-dot.hit {
+  background: var(--status-hit-fill);
+}
+.status-dot.pending {
+  background: var(--status-pending-fill);
+}
+.status-dot.unmatched {
+  background: var(--status-unmatched-fill);
+}
+.rule-card-counts {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chart-summary .badge {
+  gap: 5px;
+}
+.chart-summary .badge strong {
+  color: inherit;
 }

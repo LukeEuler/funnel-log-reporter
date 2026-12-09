@@ -64,7 +64,7 @@ export function defaultQuery(meta: Metadata): Query {
     state: "",
     filters: [],
     page: 1,
-    page_size: 25,
+    page_size: 100,
   };
 }
 export function diffRules(before: Rule[], after: Rule[]) {

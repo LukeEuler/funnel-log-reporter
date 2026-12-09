@@ -52,7 +52,7 @@ it("navigates full pages while preserving drafts and query inputs, with summary 
                     computed: 70,
                     total: 70,
                     page: 1,
-                    page_size: 25,
+                    page_size: 100,
                     rows: [],
                     counts: { hit: 52, pending: 1, unmatched: 17 },
                     buckets: [],
@@ -173,7 +173,7 @@ it("restores columns in URL order and queries the restored filters on mount", as
     from: new Date(1000).toISOString(),
     to: new Date(5000).toISOString(),
     q: "RPC",
-    size: "50",
+    size: "500",
   });
   params.append("columns", "message");
   params.append("columns", "request.id");
@@ -198,7 +198,7 @@ it("restores columns in URL order and queries the restored filters on mount", as
                 computed: 0,
                 total: 0,
                 page: 1,
-                page_size: 50,
+                page_size: 500,
                 rows: [],
                 counts: { hit: 0, pending: 0, unmatched: 0 },
                 buckets: [],
@@ -216,7 +216,7 @@ it("restores columns in URL order and queries the restored filters on mount", as
     keyword: "RPC",
     start: 1000,
     end: 5000,
-    page_size: 50,
+    page_size: 500,
   });
   expect(screen.getByLabelText("搜索日志内容")).toHaveValue("RPC");
   expect(

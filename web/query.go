@@ -153,8 +153,8 @@ func validateQueryRules(q Query, rules []model.EventRule) error {
 	if q.Start >= q.End || uint64(q.End)-uint64(q.Start) > uint64(maxRange) {
 		return errors.New("时间范围必须递增且不超过 31 天")
 	}
-	if q.Page < 1 || q.Page > 10000 || q.PageSize < 1 || q.PageSize > 200 {
-		return errors.New("分页参数无效，每页需为 1–200 条")
+	if q.Page < 1 || q.Page > 10000 || q.PageSize < 1 || q.PageSize > 500 {
+		return errors.New("分页参数无效，每页需为 1–500 条")
 	}
 	if !validState(q.State) || len(q.Keyword) > 1000 || len(q.Filters) > 20 {
 		return errors.New("筛选参数无效")
