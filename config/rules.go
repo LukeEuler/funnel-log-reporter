@@ -12,6 +12,7 @@ import (
 
 // Rule contains only public rule fields, never connection or notification data.
 type Rule struct {
+	Number   int    `json:"number,omitempty" toml:"-"`
 	ID       string `json:"id" toml:"-"`
 	Name     string `json:"name" toml:"name"`
 	Content  string `json:"content" toml:"content"`
@@ -45,7 +46,11 @@ func canonicalRules(rules []Rule) []Rule {
 	return out
 }
 func RulesDigest(rules []Rule) string {
-	data, _ := json.Marshal(canonicalRules(rules))
+	clean := canonicalRules(rules)
+	for i := range clean {
+		clean[i].Number = 0
+	}
+	data, _ := json.Marshal(clean)
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 func (c *Config) RuleSnapshot() RuleSnapshot {
@@ -54,9 +59,10 @@ func (c *Config) RuleSnapshot() RuleSnapshot {
 	}
 	rules := make([]Rule, 0, len(c.Rules))
 	for id, r := range c.Rules {
-		rules = append(rules, Rule{id, r.Name, r.Content, r.Level, r.Mutex, r.Start, r.End, r.Duration, r.Times})
+		rules = append(rules, Rule{ID: id, Name: r.Name, Content: r.Content, Level: r.Level, Mutex: r.Mutex, Start: r.Start, End: r.End, Duration: r.Duration, Times: r.Times})
 	}
 	rules = canonicalRules(rules)
+	assignInitialNumbers(rules, c.ruleOrder)
 	return RuleSnapshot{Version: RulesDigest(rules), Rules: rules}
 }
 

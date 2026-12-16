@@ -23,6 +23,8 @@ import (
 var ErrRuleConflict = errors.New("规则版本或配置文件已变化，请重新加载基线")
 
 type RuleStore struct {
+	numbers     map[string]int
+	nextNumber  int
 	mu          sync.Mutex
 	current     atomic.Pointer[RuleSnapshot]
 	path        string
@@ -64,7 +66,7 @@ func openRuleStore(path string, initial RuleSnapshot) (*RuleStore, error) {
 		return nil, errors.New("无法读取规则配置文件")
 	}
 	var disk Config
-	_, err = toml.Decode(string(data), &disk)
+	md, err := toml.Decode(string(data), &disk)
 	if err != nil {
 		return nil, errors.New("规则配置无法解析")
 	}
@@ -75,7 +77,12 @@ func openRuleStore(path string, initial RuleSnapshot) (*RuleStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &RuleStore{path: path, fingerprint: fileDigest(data)}
+	assignInitialNumbers(initial.Rules, ruleDeclarationOrder(md))
+	s := &RuleStore{path: path, fingerprint: fileDigest(data), numbers: map[string]int{}}
+	for _, r := range initial.Rules {
+		s.numbers[r.ID] = r.Number
+		s.nextNumber = max(s.nextNumber, r.Number)
+	}
 	s.current.Store(&initial)
 	err = s.recoverHistory()
 	if err == nil {
@@ -315,6 +322,7 @@ func (s *RuleStore) applyLocked(ctx context.Context, base string, rules []Rule, 
 	if err != nil {
 		return result, err
 	}
+	rules = s.numberRules(rules)
 	candidate, err := editRuleDocument(original, rules)
 	if err != nil {
 		return result, err
@@ -384,6 +392,10 @@ func (s *RuleStore) publishCandidate(ctx context.Context, mode os.FileMode, cand
 	// sync or history finalization fails, and return success with a warning.
 	s.fingerprint = fileDigest(candidate)
 	s.current.Store(&next)
+	for _, r := range next.Rules {
+		s.numbers[r.ID] = r.Number
+		s.nextNumber = max(s.nextNumber, r.Number)
+	}
 	result.Version = next.Version
 	commitErr = syncDirectory(filepath.Dir(s.path))
 	if commitErr != nil {

@@ -328,7 +328,7 @@ export function RuleEditor({
                     }}
                   >
                     规则 {e.index + 1} /{" "}
-                    {fields[e.field as keyof Rule] ?? e.field}
+                    {fields[e.field as keyof typeof fields] ?? e.field}
                     {e.line ? ` 第 ${e.line} 行 ${e.column} 列` : ""}：
                     {e.message}
                   </button>

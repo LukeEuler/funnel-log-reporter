@@ -1,5 +1,6 @@
 export type LogState = "unmatched" | "pending" | "hit";
 export interface Rule {
+  number?: number;
   id: string;
   name: string;
   content: string;

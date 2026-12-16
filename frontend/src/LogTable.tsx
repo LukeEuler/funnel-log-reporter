@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge, Button, JsonBlock } from "./components";
-import { dateLabel, display, field, labels } from "./lib";
+import { dateLabel, display, field } from "./lib";
 import type { Filter, Row, Rule } from "./types";
 
 function matchedRules(row: Row) {
@@ -56,7 +56,10 @@ function MatchRuleRow({
             onClick={() => setOpen(!open)}
           >
             {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            <span>{name}</span>
+            <span>
+              {rule?.number ? `#${rule.number} · ` : ""}
+              {name}
+            </span>
           </button>
         </td>
         <td>
@@ -353,7 +356,7 @@ function DocumentDetails({
 }
 
 export function LogTable({
-  stateLabels = labels,
+  selectedRule,
   rows,
   columns,
   setColumns,
@@ -362,7 +365,7 @@ export function LogTable({
   keyword,
   onFilter,
 }: {
-  stateLabels?: typeof labels;
+  selectedRule?: string;
   rows: Row[];
   columns: string[];
   setColumns: (columns: string[]) => void;
@@ -378,6 +381,7 @@ export function LogTable({
     setExpanded([]);
   }, [rows]);
   const fields = [...new Set([...availableFields, ...columns])].sort();
+  const rulesById = new Map(rules.map((rule) => [rule.id, rule]));
   function toggleColumn(name: string) {
     setColumns(
       columns.includes(name)
@@ -398,7 +402,7 @@ export function LogTable({
         <summary>
           <Columns3 size={14} />
           展示列 <span className="count-label">{columns.length}</span>
-          <span className="caption">固定列：时间 / 状态 / 规则</span>
+          <span className="caption">固定列：时间 / 规则</span>
         </summary>
         <div className="column-options">
           <input
@@ -447,33 +451,34 @@ export function LogTable({
                 时间
                 <ArrowDown size={11} />
               </th>
-              <th>状态</th>
               <th>规则</th>
               {columns.map((name, index) => (
                 <th key={name}>
                   <div className="column-heading">
                     <code>{name}</code>
                     <div className="column-actions">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="向左移动列"
-                        aria-label={`左移列 ${name}`}
-                        disabled={index === 0}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ArrowLeft size={11} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="向右移动列"
-                        aria-label={`右移列 ${name}`}
-                        disabled={index === columns.length - 1}
-                        onClick={() => move(index, 1)}
-                      >
-                        <ArrowRight size={11} />
-                      </Button>
+                      {index > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="向左移动列"
+                          aria-label={`左移列 ${name}`}
+                          onClick={() => move(index, -1)}
+                        >
+                          <ArrowLeft size={11} />
+                        </Button>
+                      )}
+                      {index < columns.length - 1 && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="向右移动列"
+                          aria-label={`右移列 ${name}`}
+                          onClick={() => move(index, 1)}
+                        >
+                          <ArrowRight size={11} />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"
@@ -491,11 +496,19 @@ export function LogTable({
           </thead>
           <tbody>
             {rows.map((row, index) => {
+              const matches = matchedRules(row).sort(
+                ([a], [b]) =>
+                  (rulesById.get(a)?.number ?? Infinity) -
+                    (rulesById.get(b)?.number ?? Infinity) ||
+                  a.localeCompare(b),
+              );
               const open = expanded.includes(index),
                 contentId = `${id}-row-${index}`;
               return (
                 <Fragment key={`${row.time}-${index}`}>
-                  <tr className={`log-row ${row.state}`}>
+                  <tr
+                    className={`log-row ${matches.some(([, state]) => state === "hit") ? "hit" : matches.length ? "pending" : "unmatched"}`}
+                  >
                     <td>
                       <Button
                         variant="ghost"
@@ -521,29 +534,37 @@ export function LogTable({
                       <span className="mono">{dateLabel(row.time)}</span>
                     </td>
                     <td>
-                      <Badge state={row.state}>{stateLabels[row.state]}</Badge>
-                    </td>
-                    <td>
-                      <span className="rule-match-count">
-                        {matchedRules(row).length
-                          ? `匹配 ${matchedRules(row).length} 条`
-                          : "未匹配规则"}
-                      </span>
-                      <div className="row-rules">
-                        {matchedRules(row).map(([name, state]) => (
-                          <span
-                            key={name}
-                            title={`${ruleName(rules.find((rule) => rule.id === name))} · ${state === "hit" ? "达到阈值" : "匹配，未达阈值"}`}
-                          >
-                            <Badge state={state}>
-                              {ruleName(rules.find((rule) => rule.id === name))}
-                            </Badge>
-                          </span>
-                        ))}
-                        {!matchedRules(row).length && (
-                          <span className="muted">—</span>
+                      <div className="row-rule-summary">
+                        {matches.length ? (
+                          <>
+                            <span className="rule-match-count">
+                              匹配 {matches.length} 条：
+                            </span>
+                            {matches.map(([ruleId, state]) => {
+                              const definition = rulesById.get(ruleId);
+                              const description = `规则 ${definition?.number ?? "?"}：${ruleName(definition)} · ${state === "hit" ? "达到阈值" : "未达阈值"}`;
+                              return (
+                                <span
+                                  key={ruleId}
+                                  className={`rule-number-badge ${state}`}
+                                  tabIndex={0}
+                                  aria-label={description}
+                                  title={`${description}${definition ? `\n${definition.content}` : ""}`}
+                                >
+                                  {definition?.number ?? "?"}
+                                </span>
+                              );
+                            })}
+                          </>
+                        ) : (
+                          <span className="unmatched">未匹配规则</span>
                         )}
                       </div>
+                      {selectedRule &&
+                        matches.length > 0 &&
+                        !row.rules[selectedRule] && (
+                          <small className="caption">未匹配所选规则</small>
+                        )}
                     </td>
                     {columns.map((name) => {
                       const value = field(row.data, name),
@@ -579,7 +600,7 @@ export function LogTable({
                   </tr>
                   {open && (
                     <tr className="document-row" id={contentId}>
-                      <td colSpan={3 + columns.length}>
+                      <td colSpan={2 + columns.length}>
                         <DocumentDetails
                           row={row}
                           rules={rules}

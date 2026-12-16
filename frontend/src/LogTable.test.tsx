@@ -47,7 +47,7 @@ it("starts with fixed columns and expands a field table, switching to JSON on re
   render(<Example />);
   expect(
     screen.getAllByRole("columnheader").map((node) => node.textContent),
-  ).toEqual(["时间", "状态", "规则"]);
+  ).toEqual(["时间", "规则"]);
   await user.click(screen.getByRole("button", { name: "展开日志详情 1" }));
   const detail = screen.getByRole("region", { name: "日志详情" });
   expect(within(detail).getByRole("tab", { name: "表格" })).toHaveAttribute(
@@ -90,35 +90,15 @@ it("selects, reorders and removes custom columns without moving fixed columns", 
       .map(
         (node) => node.querySelector("code")?.textContent ?? node.textContent,
       );
-  expect(headerNames()).toEqual([
-    "时间",
-    "状态",
-    "规则",
-    "message",
-    "component",
-  ]);
-  expect(screen.getByRole("button", { name: "左移列 message" })).toBeDisabled();
-  expect(
-    screen.getByRole("button", { name: "右移列 component" }),
-  ).toBeDisabled();
+  expect(headerNames()).toEqual(["时间", "规则", "message", "component"]);
+  expect(screen.queryByRole("button", { name: "左移列 message" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "右移列 component" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "左移列 component" }));
-  expect(headerNames()).toEqual([
-    "时间",
-    "状态",
-    "规则",
-    "component",
-    "message",
-  ]);
+  expect(headerNames()).toEqual(["时间", "规则", "component", "message"]);
   await user.click(screen.getByRole("button", { name: "右移列 component" }));
-  expect(headerNames()).toEqual([
-    "时间",
-    "状态",
-    "规则",
-    "message",
-    "component",
-  ]);
+  expect(headerNames()).toEqual(["时间", "规则", "message", "component"]);
   await user.click(screen.getByRole("button", { name: "删除列 message" }));
-  expect(headerNames()).toEqual(["时间", "状态", "规则", "component"]);
+  expect(headerNames()).toEqual(["时间", "规则", "component"]);
   expect(screen.getByLabelText("展示列 message")).not.toBeChecked();
   expect(screen.getByTitle("—")).toBeInTheDocument();
 });
@@ -159,7 +139,7 @@ it("shows every matching rule with independent states while hiding internal IDs"
       onFilter={() => {}}
     />,
   );
-  expect(screen.getByText("匹配 3 条")).toBeInTheDocument();
+  expect(screen.getByText("匹配 3 条：")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "展开日志详情 1" }));
   await user.click(screen.getByRole("tab", { name: /规则匹配/ }));
   const table = screen.getByRole("table", { name: "匹配规则列表" });
@@ -352,4 +332,61 @@ it("filters and excludes ordinary table values without opening details", async (
     within(dataRows[1]).getByRole("button", { name: "筛选字段 request.id" }),
   ).toBeDisabled();
   expect(screen.queryByRole("region", { name: "日志详情" })).toBeNull();
+});
+
+it("uses backend rule numbers with independent colors and removes the status column", async () => {
+  const definition = {
+    name: "do not show name",
+    content: "level = 'error'",
+    level: 0,
+    mutex: false,
+    start: 0,
+    end: 0,
+    duration: 60,
+    times: 1,
+  };
+  render(
+    <LogTable
+      rows={[
+        { ...rows[0], rules: { z: "pending", a: "hit" } },
+        { ...rows[1], rules: {} },
+      ]}
+      columns={["message"]}
+      setColumns={() => {}}
+      availableFields={[]}
+      rules={[
+        { ...definition, id: "a", number: 12 },
+        { ...definition, id: "z", number: 2 },
+      ]}
+      keyword=""
+      onFilter={() => {}}
+      selectedRule="other"
+    />,
+  );
+  const table = screen.getByRole("table", { name: "日志记录表" });
+  expect(
+    within(table).queryByRole("columnheader", { name: "状态" }),
+  ).toBeNull();
+  expect(within(table).queryByText("do not show name")).toBeNull();
+  expect(
+    screen.getByLabelText("规则 2：do not show name · 未达阈值"),
+  ).toHaveClass("pending");
+  expect(
+    screen.getByLabelText("规则 12：do not show name · 达到阈值"),
+  ).toHaveClass("hit");
+  expect(
+    Array.from(
+      document.querySelectorAll(".row-rule-summary .rule-number-badge"),
+    ).map((node) => node.textContent),
+  ).toEqual(["2", "12"]);
+  expect(screen.getByText("未匹配规则")).toHaveClass("unmatched");
+  expect(screen.getByText("未匹配所选规则")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "左移列 message" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "右移列 message" })).toBeNull();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "展开日志详情 1" }));
+  expect(document.querySelector(".document-row > td")).toHaveAttribute(
+    "colspan",
+    "3",
+  );
 });

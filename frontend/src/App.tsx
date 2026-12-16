@@ -654,52 +654,58 @@ export function App() {
                   >
                     <p className="caption">点击规则，联动日志与着色。</p>
                     <div className="rule-cards">
-                      {activeRules.map((r) => (
-                        <button
-                          key={r.id}
-                          className={cn(
-                            "rule-card",
-                            query?.rule === r.id && "selected",
-                          )}
-                          onClick={() =>
-                            update(
-                              { rule: query?.rule === r.id ? "" : r.id },
-                              true,
-                            )
-                          }
-                        >
-                          <div className="rule-card-title">
-                            <span className="rule-glyph">
-                              <ShieldCheck size={14} />
-                            </span>
-                            <strong>{r.name || r.id}</strong>
-                            {r.mutex && <span className="tag">互斥</span>}
-                          </div>
-                          <small className="mono">
-                            {r.id} · 等级 {r.level}
-                          </small>
-                          <code className="rule-expression">{r.content}</code>
-                          <p className="rule-threshold">
-                            {Math.max(r.duration, 1)} 秒内 <b>&gt; {r.times}</b>{" "}
-                            次
-                          </p>
-                          {(r.start > 0 || r.end > 0) && (
-                            <small>
-                              生效（秒）{r.start || "不限"} — {r.end || "不限"}
-                            </small>
-                          )}
-                          {result?.rules[r.id] && (
-                            <div className="rule-card-counts">
-                              <Badge state="pending">
-                                未达阈值 <b>{result.rules[r.id].pending}</b>
-                              </Badge>
-                              <Badge state="hit">
-                                达到阈值 <b>{result.rules[r.id].hit}</b>
-                              </Badge>
+                      {[...activeRules]
+                        .sort(
+                          (a, b) =>
+                            (a.number ?? Infinity) - (b.number ?? Infinity),
+                        )
+                        .map((r) => (
+                          <button
+                            key={r.id}
+                            className={cn(
+                              "rule-card",
+                              query?.rule === r.id && "selected",
+                            )}
+                            onClick={() =>
+                              update(
+                                { rule: query?.rule === r.id ? "" : r.id },
+                                true,
+                              )
+                            }
+                          >
+                            <div className="rule-card-title">
+                              <span className="rule-number-badge">
+                                {r.number ?? "?"}
+                              </span>
+                              <strong>{r.name || r.id}</strong>
+                              {r.mutex && <span className="tag">互斥</span>}
                             </div>
-                          )}
-                        </button>
-                      ))}
+                            <small className="mono">
+                              {r.id} · 等级 {r.level}
+                            </small>
+                            <code className="rule-expression">{r.content}</code>
+                            <p className="rule-threshold">
+                              {Math.max(r.duration, 1)} 秒内{" "}
+                              <b>&gt; {r.times}</b> 次
+                            </p>
+                            {(r.start > 0 || r.end > 0) && (
+                              <small>
+                                生效（秒）{r.start || "不限"} —{" "}
+                                {r.end || "不限"}
+                              </small>
+                            )}
+                            {result?.rules[r.id] && (
+                              <div className="rule-card-counts">
+                                <Badge state="pending">
+                                  未达阈值 <b>{result.rules[r.id].pending}</b>
+                                </Badge>
+                                <Badge state="hit">
+                                  达到阈值 <b>{result.rules[r.id].hit}</b>
+                                </Badge>
+                              </div>
+                            )}
+                          </button>
+                        ))}
                     </div>
                     {!activeRules.length && <Empty title="暂无规则" />}
                   </section>
@@ -894,8 +900,13 @@ export function App() {
                       stateLabels={resultLabels}
                     />
                   )}
+                  {submitted?.rule && (
+                    <p className="log-state-legend">
+                      编号颜色表示各规则独立状态，筛选计数仅针对所选规则。
+                    </p>
+                  )}
                   <LogTable
-                    stateLabels={resultLabels}
+                    selectedRule={submitted?.rule}
                     rows={result?.rows ?? []}
                     columns={columns}
                     setColumns={setColumns}

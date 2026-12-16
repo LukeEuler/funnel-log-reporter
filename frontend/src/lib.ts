@@ -15,7 +15,7 @@ export const fields = {
   duration: "窗口（秒）",
   times: "次数",
 } as const;
-export const ruleKeys = Object.keys(fields) as (keyof Rule)[];
+export const ruleKeys = Object.keys(fields) as (keyof typeof fields)[];
 export function localInput(ms: number) {
   const d = new Date(ms);
   return new Date(ms - d.getTimezoneOffset() * 60000)

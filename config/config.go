@@ -16,14 +16,16 @@ var Conf *Config
 
 func New(configPath string) {
 	Conf = new(Config)
-	_, err := toml.DecodeFile(configPath, Conf)
+	md, err := toml.DecodeFile(configPath, Conf)
 	if err != nil {
 		log.Entry.Fatal(err)
 	}
+	Conf.ruleOrder = ruleDeclarationOrder(md)
 }
 
 type Config struct {
-	Web struct {
+	ruleOrder []string
+	Web       struct {
 		Enable           bool   `toml:"enable"`
 		Address          string `toml:"address"`
 		RulesWriteEnable bool   `toml:"rules_write_enable"`

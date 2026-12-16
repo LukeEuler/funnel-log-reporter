@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -107,13 +108,19 @@ func editRuleDocument(original []byte, rules []Rule) ([]byte, error) {
 		state.scan(line)
 	}
 	out.WriteString("\n")
-	table := map[string]map[string]Rule{rulesTable: {}}
-	for _, r := range rules {
-		table[rulesTable][r.ID] = r
-	}
-	err = toml.NewEncoder(&out).Encode(table)
-	if err != nil {
-		return nil, errors.New("规则无法编码为 TOML")
+	ordered := append([]Rule{}, rules...)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Number < ordered[j].Number })
+	for _, r := range ordered {
+		var section bytes.Buffer
+		err = toml.NewEncoder(&section).Encode(map[string]Rule{r.ID: r})
+		if err != nil {
+			return nil, errors.New("规则无法编码为 TOML")
+		}
+		// Each encoded rule starts with its escaped table header; prefix once.
+		text := section.String()
+		out.WriteString("[rules.")
+		out.WriteString(strings.TrimPrefix(text, "["))
+		out.WriteString("\n")
 	}
 	newTree, newConf, err := parseRuleDocument(out.Bytes())
 	if err != nil {

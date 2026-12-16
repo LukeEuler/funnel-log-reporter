@@ -79,7 +79,7 @@ it("navigates full pages while preserving drafts and query inputs, with summary 
   ).toBeInTheDocument();
   expect(
     screen.getAllByRole("columnheader").map((node) => node.textContent),
-  ).toEqual(["时间", "状态", "规则"]);
+  ).toEqual(["时间", "规则"]);
   await user.click(screen.getByRole("tab", { name: "字段" }));
   await user.type(screen.getByLabelText("搜索字段"), "message");
   await user.click(screen.getByRole("button", { name: "收起规则字段侧栏" }));
@@ -225,7 +225,7 @@ it("restores columns in URL order and queries the restored filters on mount", as
       .map(
         (node) => node.querySelector("code")?.textContent ?? node.textContent,
       ),
-  ).toEqual(["时间", "状态", "规则", "message", "request.id"]);
+  ).toEqual(["时间", "规则", "message", "request.id"]);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "左移列 request.id" }));
   expect(new URLSearchParams(window.location.search).getAll("columns")).toEqual(
