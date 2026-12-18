@@ -35,6 +35,7 @@ export interface Query {
   end: number;
   keyword: string;
   rule: string;
+  rules?: string[];
   state: LogState | "";
   filters: Filter[];
   page: number;

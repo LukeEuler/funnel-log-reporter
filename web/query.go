@@ -96,6 +96,7 @@ type Query struct {
 	End      int64    `json:"end"`
 	Keyword  string   `json:"keyword"`
 	Rule     string   `json:"rule"`
+	Rules    []string `json:"rules,omitempty"`
 	State    string   `json:"state"`
 	Filters  []Filter `json:"filters"`
 	Page     int      `json:"page"`
@@ -159,10 +160,10 @@ func validateQueryRules(q Query, rules []model.EventRule) error {
 	if !validState(q.State) || len(q.Keyword) > 1000 || len(q.Filters) > 20 {
 		return errors.New("筛选参数无效")
 	}
-	if q.Rule != "" {
+	for _, id := range q.selectedRules() {
 		found := false
 		for _, r := range rules {
-			if r.GetUniqueID() == q.Rule {
+			if r.GetUniqueID() == id {
 				found = true
 			}
 		}
@@ -190,6 +191,8 @@ func (s *Service) QueryContext(ctx context.Context, q Query) (Result, error) {
 	if err != nil {
 		return result, err
 	}
+	// Only explicitly selected rules participate in evaluation (including mutex).
+	rules = config.RuleModels(selectedDefinitions(snapshot.Rules, q.Rules))
 	conf := s.conf.ToEsConfig()
 	conf.MaxResults = maxLogs
 	var raw []json.RawMessage
@@ -231,7 +234,7 @@ func (s *Service) QueryContext(ctx context.Context, q Query) (Result, error) {
 		if err != nil {
 			return result, err
 		}
-		row.State = selectedState(row, q.Rule)
+		row.State = queryState(row, q)
 		if !matches(row, q) {
 			continue
 		}
@@ -391,4 +394,31 @@ func matchesKeyword(value gjson.Result, keyword string) bool {
 	found := false
 	value.ForEach(func(key, item gjson.Result) bool { found = matchesKeyword(item, keyword); return !found })
 	return found
+}
+
+func (q Query) selectedRules() []string {
+	if len(q.Rules) > 0 {
+		return q.Rules
+	}
+	if q.Rule != "" {
+		return []string{q.Rule}
+	}
+	return nil
+}
+
+func queryState(row Row, q Query) string {
+	ids := q.selectedRules()
+	if len(ids) == 0 {
+		return row.State
+	}
+	state := stateUnmatched
+	for _, id := range ids {
+		if row.Rules[id] == stateHit {
+			return stateHit
+		}
+		if row.Rules[id] == statePending {
+			state = statePending
+		}
+	}
+	return state
 }

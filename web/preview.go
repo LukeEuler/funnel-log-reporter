@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"sort"
 
 	"github.com/LukeEuler/funnel/common"
@@ -115,14 +116,15 @@ func (s *Service) PreviewContext(ctx context.Context, p PreviewRequest) (Preview
 	q := p.Query
 	validationQuery := q
 	validationQuery.Rule = ""
+	validationQuery.Rules = nil
 	err := s.validate(validationQuery)
 	if err != nil {
 		return result, err
 	}
-	if q.Rule != "" {
+	for _, id := range q.selectedRules() {
 		found := false
 		for _, r := range append(append([]Rule{}, base...), p.Rules...) {
-			if r.ID == q.Rule {
+			if r.ID == id {
 				found = true
 			}
 		}
@@ -134,11 +136,11 @@ func (s *Service) PreviewContext(ctx context.Context, p PreviewRequest) (Preview
 	if err != nil {
 		return result, err
 	}
-	before, err := s.previewRows(ctx, raw, base)
+	before, err := s.previewRows(ctx, raw, selectedDefinitions(base, q.Rules))
 	if err != nil {
 		return result, err
 	}
-	after, err := s.previewRows(ctx, raw, p.Rules)
+	after, err := s.previewRows(ctx, raw, selectedDefinitions(p.Rules, q.Rules))
 	if err != nil {
 		return result, err
 	}
@@ -154,8 +156,8 @@ func (s *Service) PreviewContext(ctx context.Context, p PreviewRequest) (Preview
 	for i, a := range after {
 		b := before[i]
 		changed := b.State != a.State || !reflect.DeepEqual(b.Rules, a.Rules)
-		a.State = selectedState(a, q.Rule)
-		b.State = selectedState(b, q.Rule)
+		a.State = queryState(a, q)
+		b.State = queryState(b, q)
 		if !matches(a, q) {
 			continue
 		}
@@ -174,4 +176,17 @@ func (s *Service) PreviewContext(ctx context.Context, p PreviewRequest) (Preview
 	last := min(first+q.PageSize, len(result.Rows))
 	result.Rows = result.Rows[first:last]
 	return result, nil
+}
+
+func selectedDefinitions(rules []Rule, ids []string) []Rule {
+	if len(ids) == 0 {
+		return rules
+	}
+	selected := make([]Rule, 0, len(ids))
+	for _, r := range rules {
+		if slices.Contains(ids, r.ID) {
+			selected = append(selected, r)
+		}
+	}
+	return selected
 }

@@ -22,8 +22,11 @@ export function urlQuery(search: string, meta: Metadata): Query {
     Object.assign(query, secondRange(start, end));
   }
   query.keyword = (params.get("q") ?? "").slice(0, 1000);
-  const rule = params.get("rule");
-  if (meta.rules.some((item) => item.id === rule)) query.rule = rule!;
+  const rules = [...new Set(params.getAll("rule"))].filter((id) =>
+    meta.rules.some((item) => item.id === id),
+  );
+  if (rules.length === 1) query.rule = rules[0];
+  if (rules.length > 1) query.rules = rules;
   const state = params.get("state");
   if (state === "hit" || state === "pending" || state === "unmatched")
     query.state = state;
@@ -75,7 +78,6 @@ export function viewSearch(
     }
     for (const [key, value] of Object.entries({
       q: query.keyword,
-      rule: query.rule,
       state: query.state,
       page: query.page === 1 ? "" : String(query.page),
       size: query.page_size === 100 ? "" : String(query.page_size),
@@ -83,6 +85,9 @@ export function viewSearch(
       if (value) params.set(key, value);
       else params.delete(key);
     }
+    params.delete("rule");
+    for (const id of query.rules ?? (query.rule ? [query.rule] : []))
+      params.append("rule", id);
     params.delete("filter");
     for (const filter of query.filters)
       params.append("filter", JSON.stringify(filter));

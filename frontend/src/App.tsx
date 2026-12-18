@@ -25,7 +25,7 @@ import { LogTable, documentFields } from "./LogTable";
 import { Chart } from "./Chart";
 import { AlertPreview } from "./AlertPreview";
 import { urlColumns, urlQuery, viewSearch } from "./viewUrl";
-import { Select, SelectOption } from "./Select";
+import { MultiSelect, Select, SelectOption } from "./Select";
 import { RuleEditor } from "./RuleEditor";
 import {
   dateLabel,
@@ -157,7 +157,11 @@ export function App() {
   queryRef.current = query;
   async function load(q: Query, metadata = meta) {
     if (!metadata) return;
-    q = { ...q, ...secondRange(q.start, q.end) };
+    q = {
+      ...q,
+      rules: q.rules ?? (q.rule ? [q.rule] : []),
+      ...secondRange(q.start, q.end),
+    };
     if (
       !Number.isFinite(q.start) ||
       !Number.isFinite(q.end) ||
@@ -281,8 +285,21 @@ export function App() {
     1,
     Math.ceil((result?.total ?? 0) / (result?.page_size ?? 100)),
   );
-  const stateLabels = query?.rule ? ruleStateLabels : labels;
-  const resultLabels = submitted?.rule ? ruleStateLabels : labels;
+  const selectedRules = query?.rules ?? (query?.rule ? [query.rule] : []);
+  function toggleRule(id: string) {
+    update(
+      {
+        rule: "",
+        rules: selectedRules.includes(id)
+          ? selectedRules.filter((value) => value !== id)
+          : [...selectedRules, id],
+      },
+      true,
+    );
+  }
+  const stateLabels = selectedRules.length ? ruleStateLabels : labels;
+  const resultLabels =
+    submitted?.rules?.length || submitted?.rule ? ruleStateLabels : labels;
   const activeRules = result?.rule_definitions ?? meta?.rules ?? [];
   return (
     <div
@@ -507,18 +524,16 @@ export function App() {
                         }}
                       />
                     </label>
-                    <Select
+                    <MultiSelect
                       aria-label="规则筛选"
-                      value={query.rule}
-                      onValueChange={(value) => update({ rule: value }, true)}
-                    >
-                      <SelectOption value="">全部规则</SelectOption>
-                      {meta?.rules.map((r) => (
-                        <SelectOption key={r.id} value={r.id}>
-                          {r.name || r.id}
-                        </SelectOption>
-                      ))}
-                    </Select>
+                      values={selectedRules}
+                      options={(meta?.rules ?? []).map((r) => ({
+                        value: r.id,
+                        label: r.name || r.id,
+                      }))}
+                      onToggle={toggleRule}
+                      onClear={() => update({ rule: "", rules: [] }, true)}
+                    />
                     <Select
                       aria-label="状态筛选"
                       value={query.state}
@@ -652,7 +667,9 @@ export function App() {
                     id="rules-context"
                     aria-labelledby="rules-tab"
                   >
-                    <p className="caption">点击规则，联动日志与着色。</p>
+                    <p className="caption">
+                      点击规则切换选择，可多选；未选择时使用全部规则。
+                    </p>
                     <div className="rule-cards">
                       {[...activeRules]
                         .sort(
@@ -664,14 +681,10 @@ export function App() {
                             key={r.id}
                             className={cn(
                               "rule-card",
-                              query?.rule === r.id && "selected",
+                              selectedRules.includes(r.id) && "selected",
                             )}
-                            onClick={() =>
-                              update(
-                                { rule: query?.rule === r.id ? "" : r.id },
-                                true,
-                              )
-                            }
+                            aria-pressed={selectedRules.includes(r.id)}
+                            onClick={() => toggleRule(r.id)}
                           >
                             <div className="rule-card-title">
                               <span className="rule-number-badge">
@@ -906,7 +919,10 @@ export function App() {
                     </p>
                   )}
                   <LogTable
-                    selectedRule={submitted?.rule}
+                    selectedRules={
+                      submitted?.rules ??
+                      (submitted?.rule ? [submitted.rule] : [])
+                    }
                     rows={result?.rows ?? []}
                     columns={columns}
                     setColumns={setColumns}

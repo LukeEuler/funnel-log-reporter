@@ -337,3 +337,34 @@ func TestMockSecondRangeIncludesFirstAndLastLogs(t *testing.T) {
 		})
 	}
 }
+
+func TestQuerySelectedRules(t *testing.T) {
+	s := testService(t)
+	q := defaultQuery(s)
+	for _, tc := range []struct {
+		ids    []string
+		counts Counts
+	}{
+		{[]string{"warnings"}, Counts{Unmatched: 3, Pending: 1}},
+		{[]string{"errors", "warnings"}, Counts{Unmatched: 1, Pending: 1, Hit: 2}},
+		{nil, Counts{Unmatched: 1, Pending: 1, Hit: 2}},
+	} {
+		q.Rules = tc.ids
+		got, err := s.Query(q)
+		if err != nil || got.Counts != tc.counts {
+			t.Fatalf("rules %v: counts %+v, error %v", tc.ids, got.Counts, err)
+		}
+		if len(tc.ids) == 1 {
+			for _, row := range got.Rows {
+				if _, ok := row.Rules["errors"]; ok {
+					t.Fatal("unselected rule was evaluated")
+				}
+			}
+		}
+	}
+	q.Rules = []string{"errors", "missing"}
+	_, err := s.Query(q)
+	if err == nil {
+		t.Fatal("unknown selected rule accepted")
+	}
+}

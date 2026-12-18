@@ -357,6 +357,7 @@ function DocumentDetails({
 
 export function LogTable({
   selectedRule,
+  selectedRules = selectedRule ? [selectedRule] : [],
   rows,
   columns,
   setColumns,
@@ -366,6 +367,7 @@ export function LogTable({
   onFilter,
 }: {
   selectedRule?: string;
+  selectedRules?: string[];
   rows: Row[];
   columns: string[];
   setColumns: (columns: string[]) => void;
@@ -560,9 +562,9 @@ export function LogTable({
                           <span className="unmatched">未匹配规则</span>
                         )}
                       </div>
-                      {selectedRule &&
+                      {selectedRules.length > 0 &&
                         matches.length > 0 &&
-                        !row.rules[selectedRule] && (
+                        !selectedRules.some((id) => row.rules[id]) && (
                           <small className="caption">未匹配所选规则</small>
                         )}
                     </td>
